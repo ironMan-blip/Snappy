@@ -84,7 +84,8 @@ The key stays on the server and never reaches the browser.
 │       └── test_report.py  unittest tests for report.py
 ├── frontend/
 │   ├── index.html      Page markup: hero/test form, report, batch, how it works, FAQ
-│   ├── style.css       All styling and animations
+│   ├── tailwind.css    Tailwind CSS v4 source: colour, type and motion tokens
+│   ├── style.css       Built from tailwind.css (do not edit; run npm run build:css)
 │   └── app.js          Browser logic: calls /api/report, waiting state, report rendering, batch queue
 ├── .env                GOOGLE_API_KEY (optional, git-ignored)
 ├── README.txt          Setup guide for non-technical users
@@ -144,7 +145,7 @@ The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatter
 ## Customising
 
 - **Name:** replace "Snappy" in `frontend/index.html`.
-- **Colours and layout:** `frontend/style.css`.
+- **Colours and layout:** Tailwind utility classes in `frontend/index.html` and `frontend/app.js`; tokens in `frontend/tailwind.css`. Rebuild with `npm install && npm run build:css` (or `npm run watch:css` while editing).
 - **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `frontend/app.js`. Google timeout: `TIMEOUT_S` in `app.py`.
 - **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES` and `PLAIN_TIPS` in `report.py`.
 

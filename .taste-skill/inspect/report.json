@@ -1,6 +1,6 @@
 {
- "url": "index.html",
- "at": "2026-12-10T10:27:57.238Z",
+ "url": "frontend/index.html",
+ "at": "2026-12-10T11:29:19.029Z",
  "allow": [],
  "viewports": [
   {
@@ -11,8 +11,8 @@
    "filled": [
     0.31,
     0.78,
-    0.16,
-    0.41,
+    0.09,
+    0.38,
     0.45
    ],
    "motion": {
@@ -29,9 +29,9 @@
      "h": 900
     },
     "page": {
-     "height": 4020,
-     "screens": 4.5,
-     "words": 236,
+     "height": 3997,
+     "screens": 4.4,
+     "words": 235,
      "img": 1,
      "video": 0,
      "canvas": 0,
@@ -138,7 +138,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.58,
-      "top": 1997,
+      "top": 1984,
       "tag": "h2",
       "kind": "heading"
      },
@@ -159,7 +159,7 @@
       "align": "left",
       "position": "left",
       "widthRatio": 0.31,
-      "top": 3124,
+      "top": 3102,
       "tag": "h2",
       "kind": "heading"
      }
@@ -344,9 +344,9 @@
      "h": 1024
     },
     "page": {
-     "height": 3882,
+     "height": 3859,
      "screens": 3.8,
-     "words": 232,
+     "words": 231,
      "img": 1,
      "video": 0,
      "canvas": 0,
@@ -453,7 +453,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.92,
-      "top": 1860,
+      "top": 1851,
       "tag": "h2",
       "kind": "heading"
      },
@@ -474,7 +474,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.94,
-      "top": 2884,
+      "top": 2866,
       "tag": "h2",
       "kind": "heading"
      }
@@ -660,9 +660,9 @@
    "filled": [
     0.55,
     0.93,
-    0.46,
-    0.76,
-    0.69
+    0.45,
+    0.74,
+    0.81
    ],
    "motion": {
     "elements": 21,
@@ -678,9 +678,9 @@
      "h": 844
     },
     "page": {
-     "height": 4041,
+     "height": 4019,
      "screens": 4.8,
-     "words": 232,
+     "words": 231,
      "img": 1,
      "video": 0,
      "canvas": 0,
@@ -808,7 +808,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.9,
-      "top": 1840,
+      "top": 1828,
       "tag": "h2",
       "kind": "heading"
      },
@@ -822,14 +822,14 @@
       "font": "Work Sans",
       "weight": 300,
       "tracking": -0.02,
-      "leading": 1.55,
+      "leading": 1.33,
       "upper": false,
       "italic": false,
       "mono": false,
       "align": "left",
       "position": "right",
       "widthRatio": 0.14,
-      "top": 2687,
+      "top": 2672,
       "tag": "span",
       "kind": "heading"
      },
@@ -850,7 +850,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.9,
-      "top": 2989,
+      "top": 2972,
       "tag": "h2",
       "kind": "heading"
      }
@@ -1017,7 +1017,7 @@
        "count": 4,
        "iconTopped": false,
        "rounded": true,
-       "top": 3314
+       "top": 3296
       }
      ]
     },
@@ -1056,26 +1056,26 @@
   {
    "viewport": "desktop",
    "width": 1440,
-   "fold": "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/desktop-fold.jpg",
+   "fold": "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/desktop-fold.jpg",
    "pages": [
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/desktop-page-01.jpg",
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/desktop-page-02.jpg"
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/desktop-page-01.jpg",
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/desktop-page-02.jpg"
    ]
   },
   {
    "viewport": "tablet",
    "width": 768,
-   "fold": "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/tablet-fold.jpg",
+   "fold": "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/tablet-fold.jpg",
    "pages": [
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/tablet-page-01.jpg"
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/tablet-page-01.jpg"
    ]
   },
   {
    "viewport": "mobile",
    "width": 390,
-   "fold": "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/mobile-fold.jpg",
+   "fold": "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/mobile-fold.jpg",
    "pages": [
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/mobile-page-01.jpg"
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/mobile-page-01.jpg"
    ]
   }
  ]

@@ -55,7 +55,7 @@ _running = threading.BoundedSemaphore(MAX_RUNNING)
 IP_LIMIT = 100  # new (uncached) tests per visitor per window: a 50-link batch on both devices
 IP_WINDOW_S = 3600
 _recent = {}  # visitor IP -> times of their recent uncached tests
-CSP = ("default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; "
+CSP = ("default-src 'self'; script-src 'self'; "
        "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; "
        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 

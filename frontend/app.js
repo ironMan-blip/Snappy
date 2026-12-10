@@ -14,6 +14,14 @@ const WAIT_MESSAGES = [
 ];
 
 const $ = (id) => document.getElementById(id);
+
+// Tailwind class strings, spelled out in full so the Tailwind build finds them.
+const FILL = { good: 'bg-good', ok: 'bg-ok', poor: 'bg-poor' };
+const STROKE = { good: 'stroke-good', ok: 'stroke-ok', poor: 'stroke-poor' };
+const FILE_COLOR = { document: 'bg-accent', script: 'bg-ok', stylesheet: 'bg-css', image: 'bg-good', font: 'bg-font' };
+const NOTE = 'mt-2 max-w-[46ch] text-body text-muted';
+const NUM = 'inline-grid h-7 min-w-10 place-items-center rounded-sm font-medium text-bg tabular-nums';
+const num = (rating, text) => el('span', `${NUM} ${FILL[rating] || 'bg-muted'}`, text);
 let lastTest = null;
 
 function rateScore(score) {
@@ -73,9 +81,9 @@ function startWaiting() {
   let i = 0;
   status.textContent = WAIT_MESSAGES[0];
   bar.hidden = false;
-  bar.classList.remove('run');
+  delete bar.dataset.run;
   void bar.offsetWidth; // restart the bar animation
-  bar.classList.add('run');
+  bar.dataset.run = '';
   const timer = setInterval(() => {
     i = Math.min(i + 1, WAIT_MESSAGES.length - 1);
     status.textContent = WAIT_MESSAGES[i];
@@ -88,7 +96,7 @@ async function runTest(url, device) {
   const status = $('status');
   button.disabled = true;
   $('switch-device').disabled = true;
-  status.classList.remove('error');
+  delete status.dataset.error;
   const stop = startWaiting();
   try {
     const s = await fetchTest(url, device);
@@ -100,7 +108,7 @@ async function runTest(url, device) {
   } catch (err) {
     stop();
     status.textContent = err.message;
-    status.classList.add('error');
+    status.dataset.error = '';
   } finally {
     button.disabled = false;
     $('switch-device').disabled = false;
@@ -131,7 +139,9 @@ function showReport(s) {
   const fill = $('ring-fill');
   fill.style.strokeDasharray = `${C}`;
   fill.style.strokeDashoffset = `${C}`;
-  $('ring').dataset.rating = s.rating;
+  fill.classList.remove(...Object.values(STROKE));
+  fill.classList.toggle('stroke-muted', !STROKE[s.rating]);
+  if (STROKE[s.rating]) fill.classList.add(STROKE[s.rating]);
   $('score-num').textContent = s.score == null ? '?' : s.score;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     fill.style.strokeDashoffset = `${C * (1 - (s.score || 0) / 100)}`;
@@ -144,8 +154,8 @@ function showReport(s) {
 
   const subs = $('subscores');
   subs.replaceChildren(...s.subscores.map((x) => {
-    const li = el('li');
-    li.append(el('span', `num ${rateScore(x.score / 100)}`, x.score), el('span', null, x.name));
+    const li = el('li', 'flex items-center gap-3');
+    li.append(num(rateScore(x.score / 100), x.score), el('span', null, x.name));
     return li;
   }));
 
@@ -154,8 +164,8 @@ function showReport(s) {
   if (s.finalShot) shot.src = s.finalShot;
 
   $('filmstrip').replaceChildren(...s.filmstrip.map((f) => {
-    const li = el('li');
-    const img = el('img');
+    const li = el('li', 'w-[110px] flex-none snap-start text-sm text-muted');
+    const img = el('img', 'mb-1.5 h-auto w-[110px] rounded-sm bg-surface');
     img.src = f.src;
     img.alt = `Screen at ${formatMs(f.time)}`;
     li.append(img, el('span', null, formatMs(f.time)));
@@ -174,21 +184,23 @@ function showReport(s) {
     $('field').replaceChildren();
   }
 
-  $('tips').replaceChildren(...(s.tips.length ? s.tips.map(tipItem) : [el('li', 'tip-none', 'Nothing major to fix. Nice work.')]));
+  $('tips').replaceChildren(...(s.tips.length ? s.tips.map(tipItem) : [el('li', 'rounded-md bg-surface px-7 py-6', 'Nothing major to fix. Nice work.')]));
 
   const culprits = $('culprits');
   culprits.replaceChildren();
   if (s.lcpNodes.length) culprits.append(culpritGroup('Your main content is this', 'It is what visitors wait for. Make it load first and keep it small.', s.lcpNodes));
   if (s.shiftNodes.length) culprits.append(culpritGroup('These pieces move while loading', 'Give them a fixed size so the rest of the page stays still.', s.shiftNodes));
-  if (!culprits.children.length) culprits.append(el('p', 'note', 'No single piece stands out. Good.'));
+  if (!culprits.children.length) culprits.append(el('p', NOTE, 'No single piece stands out. Good.'));
 
   $('weight-note').textContent = `${formatBytes(s.totalBytes)} in ${s.totalRequests} files. Under 2 MB is good for phones.`;
   const maxBytes = Math.max(1, ...s.weight.map((w) => w.bytes));
   $('weight').replaceChildren(...s.weight.map((w) => {
-    const li = el('li');
-    const bar = el('span', 'bar');
-    bar.style.setProperty('--w', `${(w.bytes / maxBytes) * 100}%`);
-    li.append(el('span', 'w-label', w.label), bar, el('span', 'w-value', `${formatBytes(w.bytes)} · ${w.count} ${w.count === 1 ? 'file' : 'files'}`));
+    const li = el('li', 'grid grid-cols-[110px_1fr] items-center gap-x-4 gap-y-1');
+    const bar = el('span', 'relative h-4.5 bg-surface-2');
+    const size = el('span', 'absolute inset-y-0 left-0 bg-accent');
+    size.style.width = `${(w.bytes / maxBytes) * 100}%`;
+    bar.append(size);
+    li.append(el('span', 'font-medium', w.label), bar, el('span', 'col-start-2 text-[15px] text-muted', `${formatBytes(w.bytes)} · ${w.count} ${w.count === 1 ? 'file' : 'files'}`));
     return li;
   }));
 
@@ -205,34 +217,34 @@ function showReport(s) {
 }
 
 function metricRow(m) {
-  const li = el('li', 'metric-row');
-  li.append(el('span', `dot ${m.rating}`), el('span', 'm-name', m.name), el('span', 'm-value', m.value));
+  const li = el('li', 'grid grid-cols-[14px_1fr_auto] items-center gap-x-4 rounded-md bg-surface px-5.5 py-4.5');
+  li.append(el('span', `size-3.5 rounded-full ${FILL[m.rating] || 'bg-muted'}`), el('span', 'font-medium', m.name), el('span', 'text-2xl font-light tracking-[-0.02em] tabular-nums', m.value));
   const label = { good: 'good', ok: 'needs work', poor: 'slow' }[m.rating];
-  if (label) li.append(el('span', 'visually-hidden', ` (${label})`));
-  if (m.explain) li.append(el('span', 'm-explain', m.explain));
+  if (label) li.append(el('span', 'sr-only', ` (${label})`));
+  if (m.explain) li.append(el('span', 'col-start-2 col-end-[-1] mt-1 text-[15px] text-muted', m.explain));
   return li;
 }
 
 function tipItem(t) {
-  const li = el('li', 'tip');
-  li.append(el('p', 'tip-plain', t.plain));
-  if (t.savings >= 100) li.append(el('p', 'tip-save', `Could save about ${formatMs(t.savings)}`));
-  else if (t.display) li.append(el('p', 'tip-save', t.display));
-  const more = el('details', 'tip-more');
-  more.append(el('summary', null, 'Technical details for your web developer'), el('p', null, `${t.title}. ${t.detail}`));
+  const li = el('li', 'rounded-md bg-field px-7 py-6 text-field-ink');
+  li.append(el('p', 'max-w-[44ch] text-lead leading-[1.3]', t.plain));
+  if (t.savings >= 100) li.append(el('p', 'mt-2 font-medium text-error-dark', `Could save about ${formatMs(t.savings)}`));
+  else if (t.display) li.append(el('p', 'mt-2 font-medium text-error-dark', t.display));
+  const more = el('details', 'mt-3 text-[15px]');
+  more.append(el('summary', 'cursor-pointer text-field-muted', 'Technical details for your web developer'), el('p', 'mt-2 max-w-[70ch] text-field-body', `${t.title}. ${t.detail}`));
   li.append(more);
   return li;
 }
 
 function culpritGroup(title, help, nodes) {
-  const div = el('div', 'culprit');
-  div.append(el('h4', null, title), el('p', 'note', help));
+  const div = el('div');
+  div.append(el('h4', 'text-body font-medium', title), el('p', `${NOTE} mb-3.5`, help));
   nodes.forEach((n) => {
-    const box = el('div', 'snippet');
+    const box = el('div', 'mt-1.5 rounded-md bg-surface px-5 py-4');
     box.setAttribute('data-ui', '');
-    if (n.label) box.append(el('p', 'snippet-label', n.label));
+    if (n.label) box.append(el('p', 'mb-1.5 font-medium', n.label));
     if (n.snippet) {
-      const pre = el('pre');
+      const pre = el('pre', 'm-0 text-sm whitespace-pre-wrap wrap-anywhere text-muted');
       pre.append(el('code', null, n.snippet));
       box.append(pre);
     }
@@ -245,25 +257,25 @@ function renderWaterfall(requests) {
   const wrap = $('waterfall');
   wrap.replaceChildren();
   if (!requests.length) {
-    wrap.append(el('p', 'note', 'No timeline available for this test.'));
+    wrap.append(el('p', NOTE, 'No timeline available for this test.'));
     return;
   }
   const end = Math.max(1, ...requests.map((r) => r.end)); // never divide by 0
   requests.forEach((r) => {
-    const row = el('div', 'wf-row');
+    const row = el('div', 'grid min-w-160 grid-cols-[minmax(160px,2.2fr)_80px_4fr_64px] items-center gap-3 py-1');
     let name = r.url;
     try { const u = new URL(r.url); name = u.hostname + u.pathname; } catch { /* data: and blob: links stay as they are */ }
-    const label = el('span', 'wf-name', name);
+    const label = el('span', 'truncate', name);
     label.title = r.url;
-    const track = el('span', 'wf-track');
-    const bar = el('span', `wf-bar t-${r.type.toLowerCase()}`);
+    const track = el('span', 'relative h-3');
+    const bar = el('span', `absolute inset-y-0 rounded-xs ${FILE_COLOR[r.type.toLowerCase()] || 'bg-muted'}`);
     bar.style.left = `${(r.start / end) * 100}%`;
     bar.style.width = `${Math.max(0.5, ((r.end - r.start) / end) * 100)}%`;
     track.append(bar);
-    row.append(label, el('span', 'wf-type', r.type), track, el('span', 'wf-time', formatMs(r.end - r.start)));
+    row.append(label, el('span', 'text-muted', r.type), track, el('span', 'text-right text-muted tabular-nums', formatMs(r.end - r.start)));
     wrap.append(row);
   });
-  wrap.append(el('p', 'wf-axis', `0 s to ${formatMs(end)}`));
+  wrap.append(el('p', 'mt-2.5 text-right text-muted', `0 s to ${formatMs(end)}`));
 }
 
 /* ---------- batch ---------- */
@@ -275,10 +287,10 @@ $('batch-form').addEventListener('submit', async (e) => {
   // The server checks each link; bad ones show up as failed rows.
   const urls = [...new Set(lines)].slice(0, BATCH_LIMIT);
   const skipped = lines.length - urls.length;
-  status.classList.remove('error');
+  delete status.dataset.error;
   if (!urls.length) {
     status.textContent = 'Paste at least one website link, like yourwebsite.com';
-    status.classList.add('error');
+    status.dataset.error = '';
     return;
   }
   const device = new FormData(e.target).get('batch-device');
@@ -289,7 +301,7 @@ $('batch-form').addEventListener('submit', async (e) => {
 
   const rows = urls.map((url) => {
     const tr = el('tr');
-    tr.append(el('td', 'b-url', url), el('td', 'b-score', '…'), el('td', null, ''), el('td', null, ''), el('td', null, ''), el('td'));
+    tr.append(el('td', 'max-w-80 wrap-anywhere', url), el('td', null, '…'), el('td', null, ''), el('td', null, ''), el('td', null, ''), el('td'));
     return { url, tr, score: null };
   });
   body.replaceChildren(...rows.map((r) => r.tr));
@@ -309,11 +321,11 @@ $('batch-form').addEventListener('submit', async (e) => {
         const s = await fetchTest(row.url, device);
         const pick = (name) => (s.metrics.find((m) => m.name === name) || {}).value || 'n/a';
         row.score = s.score;
-        cells[1].replaceChildren(el('span', `num ${s.rating}`, s.score == null ? '?' : s.score));
+        cells[1].replaceChildren(num(s.rating, s.score == null ? '?' : s.score));
         cells[2].textContent = pick('Main content appears');
         cells[3].textContent = pick('Page freezes for');
         cells[4].textContent = pick('Things jump around');
-        const open = el('button', 'link-button', 'Full report');
+        const open = el('button', 'cursor-pointer py-1 font-medium text-error-dark underline underline-offset-[0.2em]', 'Full report');
         open.type = 'button';
         open.addEventListener('click', () => { lastTest = { url: row.url, device }; showReport(s); });
         cells[5].replaceChildren(open);
@@ -339,16 +351,15 @@ $('batch-form').addEventListener('submit', async (e) => {
 
 /* ---------- entrances ---------- */
 
+// Hidden only once this script runs, so the content shows without JavaScript.
 if ('IntersectionObserver' in window) {
   const io = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
-        entry.target.classList.add('is-in');
+        delete entry.target.dataset.hide;
         io.unobserve(entry.target);
       }
     });
   }, { threshold: 0.15 });
-  document.querySelectorAll('.reveal, .batch, .faq').forEach((n) => io.observe(n));
-} else {
-  document.querySelectorAll('.reveal, .batch, .faq').forEach((n) => n.classList.add('is-in'));
+  document.querySelectorAll('[data-reveal]').forEach((n) => { n.dataset.hide = ''; io.observe(n); });
 }

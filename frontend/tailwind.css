@@ -1,0 +1,61 @@
+/* Tailwind source. Build with `npm run build:css` → frontend/style.css (served). */
+@import "tailwindcss" source(".");
+
+@theme {
+  --font-sans: 'Work Sans', system-ui, sans-serif;
+
+  --color-bg: #18191b;
+  --color-surface: #222427;
+  --color-surface-2: #2c2f33;
+  --color-quiet-hover: #383b40;
+  --color-line: #44474d;
+  --color-ink: #eff0f1;
+  --color-muted: #a9abb0;
+  --color-accent: #ff4a1f;
+  --color-accent-hover: #ff6a45;
+  --color-field: #eff0f1;
+  --color-field-surface: #e1e3e5;
+  --color-field-line: #b9bcc1;
+  --color-field-ink: #18191b;
+  --color-field-muted: #4a4d52;
+  --color-field-body: #34373b;
+  --color-good: #3ecf6e;
+  --color-ok: #ffb020;
+  --color-poor: #ff5a5a;
+  --color-error-dark: #b42d0d;
+  --color-error-light: #ffb3a1;
+  --color-css: #6aa8ff;
+  --color-font: #d38bff;
+
+  --text-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --text-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+  --text-head: clamp(2rem, 1.3rem + 3.2vw, 4rem);
+  --text-display: clamp(2.75rem, 5.2vw, 5rem);
+
+  --tracking-display: -0.035em;
+  --tracking-head: -0.015em;
+
+  --spacing-gutter: clamp(20px, 3vw, 40px);
+  --breakpoint-desk: 861px;
+
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-rise: rise 800ms var(--ease-out-expo) both;
+  --animate-rise-2: rise 800ms var(--ease-out-expo) 90ms both;
+  --animate-rise-head: rise 700ms var(--ease-out-expo) both;
+  --animate-rise-block: rise 700ms var(--ease-out-expo) 120ms both;
+  --animate-shutter: shutter 1100ms cubic-bezier(0.76, 0, 0.24, 1) 150ms both;
+  --animate-settle: settle 1500ms cubic-bezier(0.33, 1, 0.68, 1) 150ms both;
+  /* About how long Google usually takes; it slows to a crawl near the end instead of stopping. */
+  --animate-fill: fill 40s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+
+  @keyframes rise { from { opacity: 0; translate: 0 24px; } }
+  @keyframes shutter { from { clip-path: polygon(144px 0, 100% 0, 100% 0, 0 0, 0 0, 144px 0); } }
+  @keyframes settle { from { scale: 1.06; } }
+  @keyframes fill { to { scale: 0.96 1; } }
+}
+
+@layer base {
+  html { @apply scroll-smooth; }
+  :focus-visible { @apply outline-3 outline-offset-3 outline-accent; }
+}
