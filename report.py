@@ -107,7 +107,8 @@ def rate_server(ms):
 def format_ms(ms):
     if ms is None or (isinstance(ms, float) and math.isnan(ms)):
         return 'n/a'
-    return f'{ms / 1000:.1f} s' if ms >= 1000 else f'{_round(ms)} ms'
+    # Compare after rounding, so 999.6 reads "1.0 s" and not "1000 ms".
+    return f'{ms / 1000:.1f} s' if _round(ms) >= 1000 else f'{_round(ms)} ms'
 
 
 # Layout shift is a unitless score that means nothing to owners; say it in words when it is rated.

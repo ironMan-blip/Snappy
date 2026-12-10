@@ -25,7 +25,8 @@ function rateScore(score) {
 
 function formatMs(ms) {
   if (ms == null || Number.isNaN(ms)) return 'n/a';
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+  // Compare after rounding, so 999.6 reads "1.0 s" and not "1000 ms".
+  return Math.round(ms) >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
 }
 
 function formatBytes(bytes) {
@@ -247,7 +248,7 @@ function renderWaterfall(requests) {
     wrap.append(el('p', 'note', 'No timeline available for this test.'));
     return;
   }
-  const end = Math.max(...requests.map((r) => r.end));
+  const end = Math.max(1, ...requests.map((r) => r.end)); // never divide by 0
   requests.forEach((r) => {
     const row = el('div', 'wf-row');
     let name = r.url;
@@ -308,7 +309,7 @@ $('batch-form').addEventListener('submit', async (e) => {
         const s = await fetchTest(row.url, device);
         const pick = (name) => (s.metrics.find((m) => m.name === name) || {}).value || 'n/a';
         row.score = s.score;
-        cells[1].replaceChildren(el('span', `num ${s.rating}`, s.score));
+        cells[1].replaceChildren(el('span', `num ${s.rating}`, s.score == null ? '?' : s.score));
         cells[2].textContent = pick('Main content appears');
         cells[3].textContent = pick('Page freezes for');
         cells[4].textContent = pick('Things jump around');
@@ -329,8 +330,9 @@ $('batch-form').addEventListener('submit', async (e) => {
   };
   await Promise.all(Array.from({ length: Math.min(BATCH_PARALLEL, rows.length) }, worker));
 
-  // Slowest first; failed tests at the bottom.
-  rows.sort((a, b) => (a.score < 0) - (b.score < 0) || a.score - b.score);
+  // Slowest first; unscored then failed tests at the bottom.
+  const rank = (r) => (r.score == null ? 101 : r.score < 0 ? 102 : r.score);
+  rows.sort((a, b) => rank(a) - rank(b));
   body.replaceChildren(...rows.map((r) => r.tr));
   button.disabled = false;
 });

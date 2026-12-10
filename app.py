@@ -44,11 +44,13 @@ def fetch_test(url, device):
         params.append(('key', GOOGLE_API_KEY))
     try:
         with urlopen(f'{API}?{urlencode(params)}', timeout=TIMEOUT_S) as res:
-            return json.load(res)
+            data = json.load(res)
     except HTTPError as err:
         try:
-            message = json.load(err).get('error', {}).get('message', '')
-        except ValueError:
+            body = json.load(err)
+            error = body.get('error') if isinstance(body, dict) else None
+            message = str(error.get('message') or '') if isinstance(error, dict) else ''
+        except (ValueError, OSError):
             message = ''
         if err.code == 429 and not GOOGLE_API_KEY:
             raise TestError('Google needs a free key before it will run tests. Open README.txt and follow the steps.')
@@ -59,6 +61,11 @@ def fetch_test(url, device):
         if isinstance(err.reason, socket.timeout):
             raise TestError('The test took too long. Very slow sites sometimes do this. Please try again.', 504)
         raise TestError('Could not reach Google. Check the server\'s internet connection.')
+    except ValueError:  # Google answered 200 with something that is not JSON
+        raise TestError('Unexpected answer from Google.')
+    except OSError:  # connection dropped while reading the answer
+        raise TestError('Could not reach Google. Check the server\'s internet connection.')
+    return data
 
 
 @app.get('/')

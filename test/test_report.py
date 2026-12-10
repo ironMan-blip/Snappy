@@ -134,6 +134,7 @@ class ReportTest(unittest.TestCase):
         self.assertRegex(r.friendly_error(400, 'API key not valid'), 'not valid')
         self.assertEqual(r.format_ms(340), '340 ms')
         self.assertEqual(r.format_ms(2450), '2.5 s')
+        self.assertEqual(r.format_ms(999.6), '1.0 s')
         self.assertEqual(r.format_bytes(2.5 * 1024 * 1024), '2.5 MB')
         self.assertEqual(r.format_bytes(300), '1 KB')
 
