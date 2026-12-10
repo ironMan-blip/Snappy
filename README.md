@@ -92,6 +92,89 @@ You can host it on any static host. Example: drag the folder onto <https://app.n
 
 The scripts load in this order: `config.js` → `report.js` → `app.js`. They are plain global scripts, not modules. At the end of `report.js` there is a `module.exports` guard, so Node can `require` the file.
 
+### Class diagram
+
+The project has no JS classes. Each box below is one file (or the data it passes around).
+
+```mermaid
+classDiagram
+    direction LR
+
+    class IndexHtml {
+        <<index.html>>
+        #test form: url, device, status, progress
+        #report: ring, subscores, filmstrip, metrics, field, tips, culprits, weight, waterfall, third
+        #batch form: batch-urls, batch-device, batch-body
+        #how, #faq
+    }
+    class Config {
+        <<config.js>>
+        +GOOGLE_API_KEY string
+    }
+    class Report {
+        <<report.js · pure, no DOM>>
+        LAB_METRICS
+        FIELD_METRICS
+        SUBSCORES
+        PLAIN_TIPS
+        +summarize(psi) Summary
+        +normalizeUrl(input) string|null
+        +friendlyError(status, message) string
+        +rateScore(score) string
+        +rateServer(ms) string
+        +formatMs(ms) string
+        +formatBytes(bytes) string
+        +collectNodes(details) Node[]
+        +verdict(rating) string
+        -safeImage(data) string|null
+        -tipSavings(audit) number
+        -firstNodes(audits, ids, limit) Node[]
+    }
+    class App {
+        <<app.js · browser>>
+        API, TIMEOUT_MS = 120000
+        BATCH_LIMIT = 50, BATCH_PARALLEL = 3
+        cache Map of device|url to psi
+        lastTest url, device
+        +fetchTest(url, device) psi
+        +runTest(url, device)
+        +showReport(summary)
+        -startWaiting() stop
+        -metricRow(m)
+        -tipItem(t)
+        -culpritGroup(title, help, nodes)
+        -renderWaterfall(requests)
+        -batchSubmit() worker pool
+    }
+    class Summary {
+        <<summarize() output>>
+        url, device, fetchTime
+        score, rating, subscores
+        metrics, field, filmstrip, finalShot
+        tips, lcpNodes, shiftNodes
+        weight, totalBytes, totalRequests
+        requests, thirdParties
+    }
+    class PageSpeedAPI {
+        <<external · Google PSI v5>>
+        runPagespeed(url, strategy, category, key)
+    }
+    class ReportTest {
+        <<test/report.test.js>>
+        node --test
+    }
+
+    IndexHtml --> Config : loads 1st
+    IndexHtml --> Report : loads 2nd
+    IndexHtml --> App : loads 3rd
+    App ..> Config : reads key
+    App --> PageSpeedAPI : fetch
+    App ..> Report : uses
+    Report --> Summary : creates
+    App ..> IndexHtml : renders into
+    ReportTest ..> Report : tests
+```
+
 ### `report.js` (pure, testable)
 | Export | Purpose |
 |---|---|
