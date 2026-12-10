@@ -15,6 +15,15 @@ from report import friendly_error, normalize_url, summarize
 
 API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
 TIMEOUT_S = 120
+
+# Load KEY=value lines from .env next to this file; real environment variables win.
+_env = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+if os.path.exists(_env):
+    with open(_env) as f:
+        for line in f:
+            k, sep, v = line.strip().partition('=')
+            if sep and k and not k.startswith('#'):
+                os.environ.setdefault(k.strip(), v.strip().strip('"\''))
 GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '').strip()
 
 app = Flask(__name__, static_folder='static', static_url_path='')

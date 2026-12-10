@@ -27,9 +27,13 @@ Open Terminal in this folder and run:
 
 STEP 3: USE IT
 --------------
-In Terminal, in this folder, run (paste your key between the quotes):
+Make a file named .env in this folder with one line (your key after the =):
 
-     GOOGLE_API_KEY='AIzaSy...your key...' .venv/bin/python app.py
+     GOOGLE_API_KEY=AIzaSy...your key...
+
+Then in Terminal, in this folder, run:
+
+     .venv/bin/python app.py
 
 Then open http://localhost:8000 in your browser. Paste a link and click "Check speed".
 A test takes 20 to 60 seconds. Press Ctrl+C in Terminal to stop Snappy.
