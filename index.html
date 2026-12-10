@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snappy: how fast is your website?</title>
+  <meta name="description" content="Paste a link and get a plain-English report on how fast your website loads and what to fix first. Free.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+  <div class="topbar"></div>
+  <header class="nav">
+    <a class="wordmark" href="#top">Snappy</a>
+    <nav aria-label="Main">
+      <a class="link" href="#test">Test a page</a>
+      <a class="link" href="#batch">Test many</a>
+      <a class="link" href="#how">How it works</a>
+      <a class="link" href="#faq">Questions</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="test" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">How fast is your website?</h1>
+        <p class="lead">Paste a link. In about half a minute you get a plain-English report: your speed score, what slows the page down and what to fix first.</p>
+      </div>
+      <div class="stage shutter">
+        <form class="tool" id="test-form" data-ui novalidate>
+          <label for="url">Your website link</label>
+          <div class="tool-row">
+            <input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="yourwebsite.com" required>
+            <button class="button" type="submit" id="test-button">Check speed</button>
+          </div>
+          <fieldset class="device">
+            <legend>Test it on</legend>
+            <label><input type="radio" name="device" value="mobile" checked> A phone</label>
+            <label><input type="radio" name="device" value="desktop"> A computer</label>
+          </fieldset>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+          <div class="progress" id="progress" hidden><span></span></div>
+        </form>
+      </div>
+    </section>
+
+    <section class="report" id="report" hidden aria-labelledby="verdict">
+      <div class="report-head">
+        <div class="scorecard" data-ui>
+          <div class="ring" id="ring" data-rating="none">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-track" cx="60" cy="60" r="52"/>
+              <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="52"/>
+            </svg>
+            <span class="ring-num" id="score-num"></span>
+          </div>
+          <div class="score-text">
+            <h2 id="verdict"></h2>
+            <p class="meta" id="report-meta"></p>
+            <ul class="subscores" id="subscores"></ul>
+            <button class="button button-quiet" type="button" id="switch-device"></button>
+          </div>
+        </div>
+        <figure class="final-shot">
+          <img id="final-shot" alt="Your page as it looked when it finished loading" width="412" height="823">
+          <figcaption>Your page when it finished loading</figcaption>
+        </figure>
+      </div>
+
+      <div class="block">
+        <h3>How your page loaded</h3>
+        <p class="note">Snapshots of the screen while it loads. Blank frames are time your visitors wait.</p>
+        <ol class="filmstrip" id="filmstrip" data-ui></ol>
+      </div>
+
+      <div class="block split">
+        <div>
+          <h3>The key numbers</h3>
+          <p class="note">Measured in our test just now. Green is good, yellow needs work, red is slow.</p>
+        </div>
+        <ul class="metrics" id="metrics" data-ui></ul>
+      </div>
+
+      <div class="block split">
+        <div>
+          <h3>What real visitors see</h3>
+          <p class="note" id="field-note"></p>
+        </div>
+        <ul class="metrics" id="field" data-ui></ul>
+      </div>
+
+      <div class="block">
+        <h3>What to fix first</h3>
+        <p class="note">Biggest wins at the top. Send this list to whoever builds your site.</p>
+        <ol class="tips" id="tips"></ol>
+      </div>
+
+      <div class="block split">
+        <div>
+          <h3>The parts we found</h3>
+          <p class="note">The actual pieces of your page behind the numbers above.</p>
+        </div>
+        <div class="culprits" id="culprits"></div>
+      </div>
+
+      <div class="block split">
+        <div>
+          <h3>What your page is made of</h3>
+          <p class="note" id="weight-note"></p>
+        </div>
+        <ul class="weight" id="weight" data-ui></ul>
+      </div>
+
+      <div class="block">
+        <h3>Loading timeline</h3>
+        <p class="note">The first 30 files your page asked for, in order. Long bars are slow files.</p>
+        <div class="waterfall" id="waterfall" data-ui></div>
+      </div>
+
+      <div class="block split" id="third-block">
+        <div>
+          <h3>Other companies' code</h3>
+          <p class="note">Ads, chat boxes, trackers and widgets your page loads from other companies.</p>
+        </div>
+        <div data-ui class="table-wrap">
+          <table class="third">
+            <thead><tr><th scope="col">Company</th><th scope="col">Download size</th><th scope="col">Freezes page for</th></tr></thead>
+            <tbody id="third"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="batch" id="batch" aria-labelledby="batch-title">
+      <div class="batch-copy">
+        <h2 id="batch-title">Test many pages</h2>
+        <p>Paste up to 50 links, one per line. We test three at a time and list them slowest first, so you know which pages to fix.</p>
+      </div>
+      <form class="batch-form" id="batch-form" data-ui novalidate>
+        <label for="batch-urls">Links, one per line</label>
+        <textarea id="batch-urls" rows="6" spellcheck="false" placeholder="yourwebsite.com&#10;yourwebsite.com/shop&#10;yourwebsite.com/contact"></textarea>
+        <div class="batch-row">
+          <fieldset class="device">
+            <legend>Test them on</legend>
+            <label><input type="radio" name="batch-device" value="mobile" checked> A phone</label>
+            <label><input type="radio" name="batch-device" value="desktop"> A computer</label>
+          </fieldset>
+          <button class="button" type="submit" id="batch-button">Test all</button>
+        </div>
+        <p class="status" id="batch-status" role="status" aria-live="polite"></p>
+        <div class="table-wrap" id="batch-results" hidden>
+          <table class="batch-table">
+            <thead><tr><th scope="col">Page</th><th scope="col">Score</th><th scope="col">Main content</th><th scope="col">Freezes</th><th scope="col">Jumps</th><th scope="col"><span class="visually-hidden">Report</span></th></tr></thead>
+            <tbody id="batch-body"></tbody>
+          </table>
+        </div>
+      </form>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <div class="exchange reveal">
+        <p class="say">First, you paste your link.</p>
+        <div class="call" data-ui><span class="fake-input">mybakery.com</span><span class="fake-button">Check speed</span></div>
+      </div>
+      <div class="exchange reveal">
+        <p class="say">Then Google opens it like a visitor would.</p>
+        <p class="call">A mid-range phone on a slow mobile connection, the way most of your visitors arrive. It records every file, every pause and every jump.</p>
+        <div class="response" data-ui>
+          <span class="pill good">Opening page</span><span class="pill good">Recording load</span><span class="pill ok">Checking 80+ things</span>
+        </div>
+      </div>
+      <div class="exchange reveal">
+        <p class="say">You get the answer in plain words.</p>
+        <div class="response response-wide" data-ui>
+          <p class="example-label">Example of a report line</p>
+          <div class="metric-row"><span class="dot poor"></span><span class="m-name">Main content appears</span><span class="m-value">4.8 s</span></div>
+          <p class="example-tip">Photos are larger files than they need to be. Saving them as WebP could cut 2.1 s.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <div class="faq-list">
+        <details name="faq">
+          <summary>What does this test?</summary>
+          <p>How quickly your page shows up, how long it freezes and whether it jumps around while loading. We also check how easy it is to use, whether it is built safely and how easy it is for Google to find.</p>
+        </details>
+        <details name="faq">
+          <summary>Is it free?</summary>
+          <p>Yes. The test runs on Google's free PageSpeed service, the same one web developers use. We turn its answer into plain English.</p>
+        </details>
+        <details name="faq">
+          <summary>What is a good score?</summary>
+          <p>90 or more is fast. 50 to 89 works but visitors notice the wait. Under 50 is slow, and many people leave before the page loads. Phone scores are usually lower than computer scores.</p>
+        </details>
+        <details name="faq">
+          <summary>Why does my score change each time?</summary>
+          <p>Your server, the network and ads on the page are a little different every time. A change of a few points means nothing. Run the test two or three times and look at the middle result.</p>
+        </details>
+        <details name="faq">
+          <summary>What are the real visitor numbers?</summary>
+          <p>Google collects speed numbers from Chrome users who visit your site. If your site is busy enough, we show what they actually experienced over the last 28 days. Small sites often do not have enough visitors yet.</p>
+        </details>
+        <details name="faq">
+          <summary>Can this make my site faster?</summary>
+          <p>It tells you what to fix, but it cannot change your site. Send the "What to fix first" list to whoever built your website. Smaller photos and fewer add-ons usually help most.</p>
+        </details>
+        <details name="faq">
+          <summary>Does this test my internet speed?</summary>
+          <p>No. It tests your website. The test runs on Google's computers, so your own internet connection does not affect the result.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span class="muted">A plain-English website speed test</span>
+    <span class="foot-links"><a class="link" href="#test">Test a page</a><a class="link" href="#batch">Test many</a><a class="link" href="#faq">Questions</a></span>
+    <span class="muted foot-right">Tests run on Google PageSpeed Insights · 2026</span>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="report.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
