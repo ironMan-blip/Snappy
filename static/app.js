@@ -1,8 +1,7 @@
-// Page behaviour: runs tests through Google PageSpeed Insights and fills in the report.
+// Page behaviour: asks the Snappy server (app.py) for a report and fills it in.
 // Everything from Google is put on the page with textContent, never as HTML.
 
-const API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
-const TIMEOUT_MS = 120000;
+const TIMEOUT_MS = 130000; // a bit over the server's 120 s wait on Google
 const BATCH_LIMIT = 50;
 const BATCH_PARALLEL = 3;
 const WAIT_MESSAGES = [
@@ -15,8 +14,33 @@ const WAIT_MESSAGES = [
 ];
 
 const $ = (id) => document.getElementById(id);
-const cache = new Map(); // "device|url" -> Google's answer, so switching back is instant
 let lastTest = null;
+
+function rateScore(score) {
+  if (score == null) return 'none';
+  if (score >= 0.9) return 'good';
+  if (score >= 0.5) return 'ok';
+  return 'poor';
+}
+
+function formatMs(ms) {
+  if (ms == null || Number.isNaN(ms)) return 'n/a';
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 KB';
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function verdict(rating) {
+  return {
+    good: 'Fast. Most visitors will not wait at all.',
+    ok: 'Okay, but visitors notice the wait.',
+    poor: 'Slow. Many visitors leave before it loads.',
+  }[rating] || 'We could not score this page.';
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -25,31 +49,18 @@ function el(tag, className, text) {
   return node;
 }
 
+// Returns the plain-English summary; the server validates the link, calls Google and caches.
 async function fetchTest(url, device) {
-  const key = typeof GOOGLE_API_KEY !== 'undefined' ? GOOGLE_API_KEY.trim() : '';
-  const cached = cache.get(`${device}|${url}`);
-  if (cached) return cached;
-
-  const params = new URLSearchParams({ url, strategy: device });
-  ['performance', 'accessibility', 'best-practices', 'seo'].forEach((c) => params.append('category', c));
-  if (key) params.set('key', key);
-
   let res;
   try {
-    res = await fetch(`${API}?${params}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(`/api/report?${new URLSearchParams({ url, device })}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (err) {
     throw new Error(err.name === 'TimeoutError'
       ? 'The test took too long. Very slow sites sometimes do this. Please try again.'
-      : 'Could not reach Google. Check your internet connection.');
+      : 'Could not reach the Snappy server. Is it running?');
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 429 && !key) {
-      throw new Error('Google needs a free key before it will run tests. Open README.txt and follow the 5 steps.');
-    }
-    throw new Error(friendlyError(res.status, body.error && body.error.message));
-  }
-  cache.set(`${device}|${url}`, body);
+  if (!res.ok) throw new Error(body.error || 'Something went wrong while testing. Please try again.');
   return body;
 }
 
@@ -79,11 +90,12 @@ async function runTest(url, device) {
   status.classList.remove('error');
   const stop = startWaiting();
   try {
-    const data = await fetchTest(url, device);
+    const s = await fetchTest(url, device);
     stop();
     status.textContent = '';
+    $('url').value = s.url;
     lastTest = { url, device };
-    showReport(summarize(data));
+    showReport(s);
   } catch (err) {
     stop();
     status.textContent = err.message;
@@ -96,15 +108,7 @@ async function runTest(url, device) {
 
 $('test-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const url = normalizeUrl($('url').value);
-  if (!url) {
-    $('status').textContent = 'That does not look like a website link. Try something like yourwebsite.com';
-    $('status').classList.add('error');
-    $('url').focus();
-    return;
-  }
-  $('url').value = url;
-  runTest(url, new FormData(e.target).get('device'));
+  runTest($('url').value.trim(), new FormData(e.target).get('device'));
 });
 
 $('switch-device').addEventListener('click', () => {
@@ -267,7 +271,8 @@ $('batch-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const status = $('batch-status');
   const lines = $('batch-urls').value.split(/\s+/).filter(Boolean);
-  const urls = [...new Set(lines.map(normalizeUrl).filter(Boolean))].slice(0, BATCH_LIMIT);
+  // The server checks each link; bad ones show up as failed rows.
+  const urls = [...new Set(lines)].slice(0, BATCH_LIMIT);
   const skipped = lines.length - urls.length;
   status.classList.remove('error');
   if (!urls.length) {
@@ -290,7 +295,7 @@ $('batch-form').addEventListener('submit', async (e) => {
 
   let done = 0;
   const progress = () => {
-    status.textContent = `${done} of ${urls.length} tested${skipped > 0 ? ` · ${skipped} lines skipped (not links, repeats or over ${BATCH_LIMIT})` : ''}`;
+    status.textContent = `${done} of ${urls.length} tested${skipped > 0 ? ` · ${skipped} lines skipped (repeats or over ${BATCH_LIMIT})` : ''}`;
   };
   progress();
 
@@ -300,7 +305,7 @@ $('batch-form').addEventListener('submit', async (e) => {
       const row = queue.shift();
       const cells = row.tr.children;
       try {
-        const s = summarize(await fetchTest(row.url, device));
+        const s = await fetchTest(row.url, device);
         const pick = (name) => (s.metrics.find((m) => m.name === name) || {}).value || 'n/a';
         row.score = s.score;
         cells[1].replaceChildren(el('span', `num ${s.rating}`, s.score));

@@ -1,0 +1,120 @@
+# Run with: python3 -m unittest discover test
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import report as r  # noqa: E402
+
+IMG = 'data:image/jpeg;base64,AAAA'
+
+# Trimmed-down shape of a real PageSpeed Insights answer (Lighthouse 12).
+PSI = {
+    'id': 'https://example.com/',
+    'loadingExperience': {'metrics': {
+        'LARGEST_CONTENTFUL_PAINT_MS': {'percentile': 3100, 'category': 'AVERAGE'},
+        'CUMULATIVE_LAYOUT_SHIFT_SCORE': {'percentile': 5, 'category': 'FAST'},
+    }},
+    'lighthouseResult': {
+        'finalDisplayedUrl': 'https://example.com/',
+        'fetchTime': '2026-12-10T10:00:00.000Z',
+        'configSettings': {'formFactor': 'mobile'},
+        'categories': {
+            'performance': {'score': 0.62, 'auditRefs': [
+                {'id': 'largest-contentful-paint', 'group': 'metrics'},
+                {'id': 'render-blocking-insight', 'group': 'insights'},
+                {'id': 'unused-javascript', 'group': 'diagnostics'},
+                {'id': 'some-new-check', 'group': 'diagnostics'},
+                {'id': 'passing-check'},
+                {'id': 'info-only'},
+            ]},
+            'accessibility': {'score': 0.91},
+            'seo': {'score': None},
+        },
+        'audits': {
+            'largest-contentful-paint': {'numericValue': 4200, 'score': 0.3},
+            'cumulative-layout-shift': {'numericValue': 0.04, 'score': 1},
+            'server-response-time': {'numericValue': 1200, 'score': 0},
+            'render-blocking-insight': {'id': 'render-blocking-insight', 'title': 'Render blocking', 'score': 0, 'scoreDisplayMode': 'metricSavings', 'metricSavings': {'FCP': 900, 'LCP': 900}, 'description': 'Fix it. [Learn more](https://x.y)'},
+            'unused-javascript': {'id': 'unused-javascript', 'title': 'Reduce unused JS', 'score': 0.5, 'scoreDisplayMode': 'metricSavings', 'details': {'overallSavingsMs': 300}},
+            'some-new-check': {'id': 'some-new-check', 'title': 'A brand new check', 'score': 0.2, 'scoreDisplayMode': 'numeric'},
+            'passing-check': {'id': 'passing-check', 'title': 'Fine', 'score': 1, 'scoreDisplayMode': 'binary'},
+            'info-only': {'id': 'info-only', 'title': 'Info', 'score': 0, 'scoreDisplayMode': 'informative'},
+            'screenshot-thumbnails': {'details': {'items': [{'timing': 300, 'data': IMG}, {'timing': 600, 'data': 'javascript:alert(1)'}]}},
+            'final-screenshot': {'details': {'data': IMG}},
+            'largest-contentful-paint-element': {'details': {'type': 'list', 'items': [{'type': 'table', 'items': [{'node': {'nodeLabel': 'Hero photo', 'snippet': '<img src="a.jpg">'}}]}]}},
+            'layout-shifts': {'details': {'items': [{'node': {'nodeLabel': 'Banner', 'snippet': '<div class="ad">'}, 'score': 0.03}]}},
+            'resource-summary': {'details': {'items': [
+                {'resourceType': 'total', 'label': 'Total', 'requestCount': 5, 'transferSize': 3000},
+                {'resourceType': 'image', 'label': 'Image', 'requestCount': 3, 'transferSize': 2000},
+                {'resourceType': 'script', 'label': 'Script', 'requestCount': 2, 'transferSize': 1000},
+                {'resourceType': 'font', 'label': 'Font', 'requestCount': 0, 'transferSize': 0},
+            ]}},
+            'network-requests': {'details': {'items': [
+                {'url': 'https://example.com/b.js', 'networkRequestTime': 50, 'networkEndTime': 80, 'transferSize': 10, 'resourceType': 'Script'},
+                {'url': 'https://example.com/', 'networkRequestTime': 0, 'networkEndTime': 40, 'transferSize': 20, 'resourceType': 'Document'},
+                {'url': 'https://example.com/never-finished', 'networkRequestTime': 10},
+            ]}},
+            'third-party-summary': {'details': {'items': [{'entity': 'Google Analytics', 'transferSize': 500, 'blockingTime': 20}, {'entity': {'text': 'Old shape'}, 'transferSize': 900}]}},
+        },
+    },
+}
+
+
+class ReportTest(unittest.TestCase):
+    def setUp(self):
+        self.s = r.summarize(PSI)
+
+    def test_summarize_plain_numbers(self):
+        s = self.s
+        self.assertEqual((s['score'], s['rating'], s['device']), (62, 'ok', 'mobile'))
+        self.assertEqual(s['subscores'], [{'name': 'Easy for everyone to use', 'score': 91}])
+        m = {x['name']: x for x in s['metrics']}
+        self.assertEqual((m['Main content appears']['value'], m['Main content appears']['rating']), ('4.2 s', 'poor'))
+        self.assertEqual(m['Things jump around']['value'], '0.04')
+        self.assertEqual(m['Server answers in']['rating'], 'ok')
+        self.assertFalse(s['field']['wholeSite'])
+        self.assertEqual([x['value'] for x in s['field']['metrics']], ['3.1 s', '0.05'])
+
+    def test_tips(self):
+        tips = self.s['tips']
+        self.assertEqual([t['id'] for t in tips], ['render-blocking-insight', 'unused-javascript', 'some-new-check'])
+        self.assertRegex(tips[0]['plain'], 'stop the page from showing')
+        self.assertEqual(tips[0]['detail'], 'Fix it. Learn more')
+        self.assertEqual(tips[2]['plain'], 'A brand new check')
+
+    def test_only_safe_images(self):
+        self.assertEqual(len(self.s['filmstrip']), 1)
+        self.assertEqual(self.s['finalShot'], IMG)
+
+    def test_culprits_weight_timeline_third_parties(self):
+        s = self.s
+        self.assertEqual(s['lcpNodes'], [{'label': 'Hero photo', 'snippet': '<img src="a.jpg">'}])
+        self.assertEqual(s['shiftNodes'][0]['label'], 'Banner')
+        self.assertEqual([w['label'] for w in s['weight']], ['Image', 'Script'])
+        self.assertEqual((s['totalBytes'], s['totalRequests']), (3000, 5))
+        self.assertEqual([q['url'] for q in s['requests']], ['https://example.com/', 'https://example.com/b.js'])
+        self.assertEqual([t['name'] for t in s['thirdParties']], ['Old shape', 'Google Analytics'])
+
+    def test_rejects_broken_answer(self):
+        with self.assertRaisesRegex(ValueError, 'Unexpected answer'):
+            r.summarize({})
+
+    def test_normalize_url(self):
+        self.assertEqual(r.normalize_url('example.com'), 'https://example.com/')
+        self.assertEqual(r.normalize_url('  http://shop.example.com/a?b=1 '), 'http://shop.example.com/a?b=1')
+        for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', None):
+            self.assertIsNone(r.normalize_url(bad), bad)
+
+    def test_friendly_error_and_formatting(self):
+        self.assertRegex(r.friendly_error(429), 'daily test limit')
+        self.assertRegex(r.friendly_error(500, 'Lighthouse returned error: FAILED_DOCUMENT_REQUEST'), 'could not open')
+        self.assertRegex(r.friendly_error(400, 'API key not valid'), 'not valid')
+        self.assertEqual(r.format_ms(340), '340 ms')
+        self.assertEqual(r.format_ms(2450), '2.5 s')
+        self.assertEqual(r.format_bytes(2.5 * 1024 * 1024), '2.5 MB')
+        self.assertEqual(r.format_bytes(300), '1 KB')
+
+
+if __name__ == '__main__':
+    unittest.main()

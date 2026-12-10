@@ -16,38 +16,33 @@ Google will not run tests without a key. It is free.
   5. Copy the key it shows you (a long line of letters and numbers).
 
 
-STEP 2: PUT THE KEY IN
-----------------------
-  1. Open the file config.js in this folder with TextEdit (right-click > Open With > TextEdit).
-  2. Paste the key between the two quote marks, like this:
-         const GOOGLE_API_KEY = 'AIzaSy...your key...';
-  3. Save.
+STEP 2: INSTALL (one time)
+--------------------------
+You need Python 3.9 or later (macOS: type python3 in Terminal to check).
+Open Terminal in this folder and run:
+
+     python3 -m venv .venv
+     .venv/bin/pip install -r requirements.txt
 
 
 STEP 3: USE IT
 --------------
-Double-click index.html. It opens in your browser. Paste a link and click "Check speed".
-A test takes 20 to 60 seconds.
+In Terminal, in this folder, run (paste your key between the quotes):
 
+     GOOGLE_API_KEY='AIzaSy...your key...' .venv/bin/python app.py
 
-PUTTING IT ONLINE (optional, free)
-----------------------------------
-  1. Go to https://app.netlify.com/drop
-  2. Drag this whole folder onto the page. You get a link to share.
-  3. Important: your key is visible to anyone who opens the page. In Google's
-     Credentials page, edit the key, choose "Websites" under restrictions and
-     add your new Netlify address, so nobody else can use up your free tests.
+Then open http://localhost:8000 in your browser. Paste a link and click "Check speed".
+A test takes 20 to 60 seconds. Press Ctrl+C in Terminal to stop Snappy.
 
+Your key stays on your computer (or server). Visitors never see it.
 Free limit: about 25,000 tests a day, far more than you need.
 
 
 WHAT IS IN THIS FOLDER
 ----------------------
-  index.html   the page
-  style.css    colours and layout
-  app.js       runs the tests and fills in the report
-  report.js    turns Google's answer into plain English
-  config.js    your Google key
-  test/        a self-check for developers (node --test test/report.test.js)
+  app.py         the server: runs the tests through Google
+  report.py      turns Google's answer into plain English
+  static/        the page (index.html, style.css, app.js)
+  test/          a self-check for developers (python3 -m unittest discover test)
 
-To rename the site, replace the word "Snappy" in index.html.
+To rename the site, replace the word "Snappy" in static/index.html.
