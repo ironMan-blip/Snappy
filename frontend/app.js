@@ -5,7 +5,7 @@ const TIMEOUT_MS = 130000; // a bit over the server's 120 s wait on Google
 const BATCH_LIMIT = 50;
 const BATCH_PARALLEL = 3;
 const WAIT_MESSAGES = [
-  'Opening your page on a test device…',
+  'Opening your page on a test device… This takes about half a minute.',
   'Watching it load, file by file…',
   'Timing when things appear on screen…',
   'Checking for freezes and jumps…',
@@ -118,6 +118,12 @@ async function runTest(url, device) {
 $('test-form').addEventListener('submit', (e) => {
   e.preventDefault();
   runTest($('url').value.trim(), new FormData(e.target).get('device'));
+});
+
+$('test-another').addEventListener('click', () => {
+  $('url').value = '';
+  $('test').scrollIntoView({ behavior: 'smooth' });
+  $('url').focus({ preventScroll: true });
 });
 
 $('switch-device').addEventListener('click', () => {
