@@ -193,6 +193,24 @@ table { width: 100%; border-collapse: collapse; font-size: 15px; }
 th { text-align: left; font-weight: 500; color: var(--muted); padding: 12px 14px; }
 td { padding: 14px; background: var(--surface); border-top: 6px solid var(--bg); vertical-align: middle; }
 
+/* Developer detail: closed by default so owners see only the plain answer. */
+.dev > summary {
+  list-style: none; cursor: pointer; position: relative;
+  background: var(--surface); border-radius: 6px; padding: 24px 72px 24px 28px;
+  transition: background-color var(--t-hover) ease;
+}
+.dev > summary::-webkit-details-marker { display: none; }
+.dev-title { display: block; font-size: var(--step-lead); font-weight: 500; letter-spacing: -0.015em; }
+.dev > summary .note { margin-top: 6px; font-size: 15px; }
+.dev > summary::before, .dev > summary::after {
+  content: ''; position: absolute; right: 28px; top: 50%; width: 18px; height: 3px; margin-top: -1.5px;
+  background: currentColor; transition: transform var(--t-hover) var(--ease-out);
+}
+.dev > summary::after { transform: rotate(90deg); }
+.dev[open] > summary::after { transform: rotate(0); }
+@media (hover: hover) { .dev:not([open]) > summary:hover { background: var(--surface-2); } }
+.dev > .block:first-of-type { margin-top: 56px; }
+
 /* ---------- batch ---------- */
 .batch {
   background: var(--field-1); color: var(--field-1-ink);

@@ -11,7 +11,7 @@ LAB_METRICS = [
     {'id': 'first-contentful-paint', 'name': 'First thing appears', 'explain': 'When visitors stop looking at a blank white screen.'},
     {'id': 'speed-index', 'name': 'Page looks complete', 'explain': 'How quickly the part of the page you can see fills in.'},
     {'id': 'total-blocking-time', 'name': 'Page freezes for', 'explain': 'Time the page ignores taps and clicks because it is busy running code.'},
-    {'id': 'cumulative-layout-shift', 'name': 'Things jump around', 'explain': 'How much the page moves while loading. High numbers make people tap the wrong thing.'},
+    {'id': 'cumulative-layout-shift', 'name': 'Things jump around', 'explain': 'How much the page moves while loading. When things move, people tap the wrong thing.'},
     {'id': 'server-response-time', 'name': 'Server answers in', 'explain': 'How long your web host takes to reply at all, before anything is sent.'},
 ]
 
@@ -108,6 +108,11 @@ def format_ms(ms):
     if ms is None or (isinstance(ms, float) and math.isnan(ms)):
         return 'n/a'
     return f'{ms / 1000:.1f} s' if ms >= 1000 else f'{_round(ms)} ms'
+
+
+# Layout shift is a unitless score that means nothing to owners; say it in words when it is rated.
+def jump_words(value, rating):
+    return {'good': 'Hardly at all', 'ok': 'A little', 'poor': 'A lot'}.get(rating) or f'{float(value or 0):.2f}'
 
 
 def format_bytes(b):
@@ -212,11 +217,12 @@ def summarize(psi):
         if not a:
             continue
         v = a.get('numericValue')
+        rating = rate_server(v) if m['id'] == 'server-response-time' else rate_score(a.get('score'))
         metrics.append({
             'name': m['name'],
             'explain': m['explain'],
-            'value': f'{float(v or 0):.2f}' if m['id'] == 'cumulative-layout-shift' else format_ms(v),
-            'rating': rate_server(v) if m['id'] == 'server-response-time' else rate_score(a.get('score')),
+            'value': jump_words(v, rating) if m['id'] == 'cumulative-layout-shift' else format_ms(v),
+            'rating': rating,
         })
 
     page_exp = psi.get('loadingExperience') or {}
@@ -228,10 +234,11 @@ def summarize(psi):
             if not f:
                 continue
             p = f.get('percentile')
+            rating = {'FAST': 'good', 'AVERAGE': 'ok', 'SLOW': 'poor'}.get(f.get('category'), 'none')
             field_metrics.append({
                 'name': m['name'],
-                'value': f'{p / 100:.2f}' if m['id'] == 'CUMULATIVE_LAYOUT_SHIFT_SCORE' else format_ms(p),
-                'rating': {'FAST': 'good', 'AVERAGE': 'ok', 'SLOW': 'poor'}.get(f.get('category'), 'none'),
+                'value': jump_words((p or 0) / 100, rating) if m['id'] == 'CUMULATIVE_LAYOUT_SHIFT_SCORE' else format_ms(p),
+                'rating': rating,
             })
     field = {
         'metrics': field_metrics,

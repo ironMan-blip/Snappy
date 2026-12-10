@@ -57,7 +57,7 @@ async function fetchTest(url, device) {
   } catch (err) {
     throw new Error(err.name === 'TimeoutError'
       ? 'The test took too long. Very slow sites sometimes do this. Please try again.'
-      : 'Could not reach the Snappy server. Is it running?');
+      : 'We could not connect. Check your internet connection and try again.');
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || 'Something went wrong while testing. Please try again.');

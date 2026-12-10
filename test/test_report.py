@@ -71,10 +71,13 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(s['subscores'], [{'name': 'Easy for everyone to use', 'score': 91}])
         m = {x['name']: x for x in s['metrics']}
         self.assertEqual((m['Main content appears']['value'], m['Main content appears']['rating']), ('4.2 s', 'poor'))
-        self.assertEqual(m['Things jump around']['value'], '0.04')
+        self.assertEqual(m['Things jump around']['value'], 'Hardly at all')
         self.assertEqual(m['Server answers in']['rating'], 'ok')
         self.assertFalse(s['field']['wholeSite'])
-        self.assertEqual([x['value'] for x in s['field']['metrics']], ['3.1 s', '0.05'])
+        self.assertEqual([x['value'] for x in s['field']['metrics']], ['3.1 s', 'Hardly at all'])
+
+    def test_jump_words(self):
+        self.assertEqual([r.jump_words(0.3, x) for x in ('good', 'ok', 'poor', 'none')], ['Hardly at all', 'A little', 'A lot', '0.30'])
 
     def test_tips(self):
         tips = self.s['tips']
