@@ -143,9 +143,9 @@ def normalize_url(raw):
     labels = (u.hostname or '').rstrip('.').split('.')  # "example.com." is a valid name; ".com" and "a..b" are not
     if u.scheme.lower() not in ('http', 'https') or len(labels) < 2 or not all(labels) or u.port == 0:
         return None
-    netloc = u.netloc.rsplit('@', 1)
-    netloc[-1] = netloc[-1].lower()
-    url = f"{u.scheme.lower()}://{'@'.join(netloc)}{u.path or '/'}"
+    if '@' in u.netloc:  # a login in the link would be sent to Google, cached and shown in the report
+        return None
+    url = f"{u.scheme.lower()}://{u.netloc.lower()}{u.path or '/'}"
     if u.query:
         url += '?' + u.query
     if u.fragment:
@@ -319,8 +319,8 @@ def summarize(psi):
         'lcpNodes': _first_nodes(audits, ['largest-contentful-paint-element', 'lcp-breakdown-insight', 'lcp-discovery-insight'], 1),
         'shiftNodes': _first_nodes(audits, ['layout-shifts', 'layout-shift-elements', 'cls-culprits-insight'], 5),
         'weight': weight,
-        'totalBytes': total.get('transferSize') if total else sum(w['bytes'] for w in weight),
-        'totalRequests': total.get('requestCount') if total else sum(w['count'] for w in weight),
+        'totalBytes': (total or {}).get('transferSize') or sum(w['bytes'] for w in weight),
+        'totalRequests': (total or {}).get('requestCount') or sum(w['count'] for w in weight),
         'requests': requests,
         'thirdParties': third_parties,
     }

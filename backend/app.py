@@ -45,10 +45,25 @@ load_env(os.path.join(ROOT, '.env'))
 GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '').strip()
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'frontend'), static_url_path='')
-# shortcut: unbounded in-memory cache, lost on restart; add a size limit/TTL if the server runs for long.
-cache = {}  # "device|url" -> summary, so switching back is instant
-_key_locks = {}  # "device|url" -> lock, so a second request for a running test waits for it
-_key_locks_guard = threading.Lock()
+CACHE_MAX = 500  # reports kept; the oldest goes first
+CACHE_TTL_S = 3600  # after this a site is tested again, so fixes show up
+cache = {}  # "device|url" -> (time, summary), oldest first, so switching back is instant
+_key_locks = {}  # "device|url" -> [lock, requests using it], so a second request for a running test waits for it
+_guard = threading.Lock()  # guards cache and _key_locks
+
+
+def cached(key):
+    with _guard:
+        hit = cache.get(key)
+        return hit[1] if hit and time.monotonic() - hit[0] < CACHE_TTL_S else None
+
+
+def store(key, summary):
+    with _guard:
+        cache.pop(key, None)  # re-insert so it counts as newest
+        cache[key] = (time.monotonic(), summary)
+        while len(cache) > CACHE_MAX:
+            del cache[next(iter(cache))]
 
 
 class TestError(Exception):
@@ -109,17 +124,26 @@ def report():
     if device not in ('mobile', 'desktop'):
         return jsonify(error='Device must be mobile or desktop.'), 400
     key = f'{device}|{url}'
-    with _key_locks_guard:
-        lock = _key_locks.setdefault(key, threading.Lock())
-    with lock:
-        if key not in cache:
-            try:
-                cache[key] = summarize(fetch_test(url, device))
-            except TestError as err:
-                return jsonify(error=str(err)), err.status
-            except ValueError as err:
-                return jsonify(error=str(err)), 502
-    return jsonify(cache[key])
+    with _guard:
+        entry = _key_locks.setdefault(key, [threading.Lock(), 0])
+        entry[1] += 1
+    try:
+        with entry[0]:
+            summary = cached(key)
+            if summary is None:
+                try:
+                    summary = summarize(fetch_test(url, device))
+                except TestError as err:
+                    return jsonify(error=str(err)), err.status
+                except ValueError as err:
+                    return jsonify(error=str(err)), 502
+                store(key, summary)
+    finally:
+        with _guard:
+            entry[1] -= 1
+            if not entry[1]:
+                del _key_locks[key]
+    return jsonify(summary)
 
 
 if __name__ == '__main__':

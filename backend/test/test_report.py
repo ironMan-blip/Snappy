@@ -119,6 +119,12 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(s['lcpNodes'], [{'label': 'Hero', 'snippet': '<img src="h.jpg">'}])
         self.assertEqual(s['thirdParties'][0], {'name': 'Ads', 'bytes': 900, 'blocking': 97.5})
 
+    def test_total_without_counts_falls_back_to_sum(self):
+        psi = {'lighthouseResult': {'categories': {'performance': {}}, 'audits': {'resource-summary': {'details': {'items': [
+            {'resourceType': 'total'}, {'resourceType': 'image', 'label': 'Image', 'requestCount': 2, 'transferSize': 700}]}}}}}
+        s = r.summarize(psi)
+        self.assertEqual((s['totalBytes'], s['totalRequests']), (700, 2))
+
     def test_rejects_broken_answer(self):
         with self.assertRaisesRegex(ValueError, 'Unexpected answer'):
             r.summarize({})
@@ -132,7 +138,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(r.normalize_url('  http://shop.example.com/a?b=1 '), 'http://shop.example.com/a?b=1')
         self.assertEqual(r.normalize_url('example.com.'), 'https://example.com./')
         for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', 'mailto:a@b.com', None,
-                    '.', '.com', 'a..b', 'example.com:0'):
+                    '.', '.com', 'a..b', 'example.com:0', 'http://user:pw@example.com', 'http://example.com\\@evil.com'):
             self.assertIsNone(r.normalize_url(bad), bad)
 
     def test_friendly_error_and_formatting(self):
