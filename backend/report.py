@@ -78,6 +78,14 @@ PLAIN_TIPS = {
 
 SKIP_MODES = {'informative', 'notApplicable', 'manual', 'error'}
 
+VERDICTS = {
+    'good': 'Fast. Most visitors will not wait at all.',
+    'ok': 'Okay, but visitors notice the wait.',
+    'poor': 'Slow. Many visitors leave before it loads.',
+}
+RATING_WORDS = {'good': 'good', 'ok': 'needs work', 'poor': 'slow'}  # read out by screen readers
+DEVICE_WORDS = {'mobile': 'a phone', 'desktop': 'a computer'}
+
 
 def _round(x):
     # Half rounds up, like JavaScript's Math.round (Python's round() rounds half to even).
@@ -211,6 +219,18 @@ def _safe_image(data):
     return data if isinstance(data, str) and re.match(r'^data:image/(jpeg|png|webp);base64,', data) else None
 
 
+def _request_name(url):
+    u = urlsplit(url)
+    # data: and blob: links stay as they are
+    return (u.hostname or '') + u.path if u.scheme in ('http', 'https') else url
+
+
+def _tip_impact(savings, display):
+    if savings >= 100:
+        return f'Could save about {format_ms(savings)}'
+    return display
+
+
 def _tip_savings(audit):
     d = audit.get('details') or {}
     if d.get('overallSavingsMs'):
@@ -241,6 +261,7 @@ def summarize(psi):
             'explain': m['explain'],
             'value': jump_words(v, rating) if m['id'] == 'cumulative-layout-shift' else format_ms(v),
             'rating': rating,
+            'ratingWords': RATING_WORDS.get(rating, ''),
         })
 
     page_exp = psi.get('loadingExperience') or {}
@@ -257,11 +278,18 @@ def summarize(psi):
                 'name': m['name'],
                 'value': jump_words(None if p is None else p / 100, rating) if m['id'] == 'CUMULATIVE_LAYOUT_SHIFT_SCORE' else format_ms(p),
                 'rating': rating,
+                'ratingWords': RATING_WORDS.get(rating, ''),
             })
+    whole_site = bool(field_metrics) and (exp is psi.get('originLoadingExperience') or bool(exp.get('origin_fallback')))
     field = {
         'metrics': field_metrics,
-        'wholeSite': exp is psi.get('originLoadingExperience') or bool(exp.get('origin_fallback')),
-    } if field_metrics else None
+        'wholeSite': whole_site,
+        'note': ('This page alone has too few visitors, so this is your whole website, from Chrome users over the last 28 days.'
+                 if whole_site else
+                 'From Chrome users who visited this page over the last 28 days. This is what people really experienced.'
+                 if field_metrics else
+                 'Google does not have enough visitor data for this site yet. That is normal for smaller sites; the test numbers above still apply.'),
+    }
 
     tips = []
     for ref in perf.get('auditRefs') or []:
@@ -270,14 +298,17 @@ def summarize(psi):
             continue
         if not a.get('title') or a.get('score') is None or a['score'] >= 0.9 or a.get('scoreDisplayMode') in SKIP_MODES:
             continue
+        # Drop Lighthouse's markdown "[Learn more](link)" text; the rest is kept for the curious.
+        detail = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', str(a.get('description') or '')).strip()
+        savings = _tip_savings(a)
         tips.append({
             'id': a.get('id'),
             'plain': PLAIN_TIPS.get(a.get('id')) or a['title'],
             'title': a['title'],
-            # Drop Lighthouse's markdown "[Learn more](link)" text; the rest is kept for the curious.
-            'detail': re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', str(a.get('description') or '')).strip(),
-            'savings': _tip_savings(a),
-            'display': a.get('displayValue') or '',
+            'detail': detail,
+            'technical': f"{a['title']}. {detail}",
+            'savings': savings,
+            'impact': _tip_impact(savings, a.get('displayValue') or ''),
             'score': a['score'],
         })
     tips = sorted(tips, key=lambda t: (-t['savings'], t['score']))[:8]
@@ -291,6 +322,12 @@ def summarize(psi):
          for r in summary if r.get('resourceType') != 'total' and (r.get('requestCount') or 0) > 0),
         key=lambda w: -w['bytes'])
     total = next((r for r in summary if r.get('resourceType') == 'total'), None)
+    max_bytes = max([1] + [w['bytes'] for w in weight])
+    for w in weight:
+        w['percent'] = round(w['bytes'] / max_bytes * 100, 2)
+        w['detail'] = f"{format_bytes(w['bytes'])} · {w['count']} {'file' if w['count'] == 1 else 'files'}"
+    total_bytes = (total or {}).get('transferSize') or sum(w['bytes'] for w in weight)
+    total_requests = (total or {}).get('requestCount') or sum(w['count'] for w in weight)
 
     requests = [
         {'url': r.get('url'), 'type': r.get('resourceType') or 'Other', 'start': r['networkRequestTime'],
@@ -300,6 +337,12 @@ def summarize(psi):
              if r.get('networkRequestTime') is not None and r.get('networkEndTime') is not None),
             key=lambda r: r['networkRequestTime'])[:30]
     ]
+    end = max([1] + [q['end'] for q in requests])  # never divide by 0
+    for q in requests:
+        q['name'] = _request_name(str(q['url'] or ''))
+        q['left'] = round(q['start'] / end * 100, 2)
+        q['width'] = round(max(0.5, (q['end'] - q['start']) / end * 100), 2)
+        q['duration'] = format_ms(q['end'] - q['start'])
 
     def entity_name(e):
         if isinstance(e, str):
@@ -312,28 +355,61 @@ def summarize(psi):
           'blocking': t.get('blockingTime') or t.get('mainThreadTime') or 0}
          for t in items('third-party-summary') or items('third-parties-insight')),
         key=lambda t: -t['bytes'])[:10]
+    for t in third_parties:
+        t['size'] = format_bytes(t['bytes'])
+        t['blockingTime'] = format_ms(t['blocking'])
 
-    filmstrip = [{'time': f.get('timing'), 'src': _safe_image(f.get('data'))} for f in items('screenshot-thumbnails')]
+    filmstrip = [{'time': f.get('timing'), 'label': format_ms(f.get('timing')), 'src': _safe_image(f.get('data'))}
+                 for f in items('screenshot-thumbnails')]
 
+    lcp_nodes = _first_nodes(audits, ['largest-contentful-paint-element', 'lcp-breakdown-insight', 'lcp-discovery-insight'], 1)
+    shift_nodes = _first_nodes(audits, ['layout-shifts', 'layout-shift-elements', 'cls-culprits-insight'], 5)
+    culprits = []
+    if lcp_nodes:
+        culprits.append({'title': 'Your main content is this', 'help': 'It is what visitors wait for. Make it load first and keep it small.', 'nodes': lcp_nodes})
+    if shift_nodes:
+        culprits.append({'title': 'These pieces move while loading', 'help': 'Give them a fixed size so the rest of the page stays still.', 'nodes': shift_nodes})
+
+    rating = rate_score(perf.get('score'))
+    device = 'desktop' if (lh.get('configSettings') or {}).get('formFactor') == 'desktop' else 'mobile'
+    other = 'mobile' if device == 'desktop' else 'desktop'
+    url = lh.get('finalDisplayedUrl') or lh.get('finalUrl') or lh.get('requestedUrl') or psi.get('id')
     return {
-        'url': lh.get('finalDisplayedUrl') or lh.get('finalUrl') or lh.get('requestedUrl') or psi.get('id'),
-        'device': 'desktop' if (lh.get('configSettings') or {}).get('formFactor') == 'desktop' else 'mobile',
+        'url': url,
+        'device': device,
+        'otherDevice': other,
+        'switchLabel': f'Now test it on {DEVICE_WORDS[other]}',
+        'meta': f'{url} · tested on {DEVICE_WORDS[device]}',
         'fetchTime': lh.get('fetchTime') or psi.get('analysisUTCTimestamp'),
         'score': score,
-        'rating': rate_score(perf.get('score')),
-        'subscores': [{'name': s['name'], 'score': _round(cats[s['id']]['score'] * 100)}
+        'rating': rating,
+        'verdict': VERDICTS.get(rating, 'We could not score this page.'),
+        'subscores': [{'name': s['name'], 'score': _round(cats[s['id']]['score'] * 100), 'rating': rate_score(cats[s['id']]['score'])}
                       for s in SUBSCORES if (cats.get(s['id']) or {}).get('score') is not None],
         'metrics': metrics,
         'field': field,
         'filmstrip': [f for f in filmstrip if f['src']],
         'finalShot': _safe_image(((audits.get('final-screenshot') or {}).get('details') or {}).get('data')),
         'tips': tips,
-        'lcpNodes': _first_nodes(audits, ['largest-contentful-paint-element', 'lcp-breakdown-insight', 'lcp-discovery-insight'], 1),
-        'shiftNodes': _first_nodes(audits, ['layout-shifts', 'layout-shift-elements', 'cls-culprits-insight'], 5),
+        'culprits': culprits,
         'weight': weight,
-        'totalBytes': (total or {}).get('transferSize') or sum(w['bytes'] for w in weight),
-        'totalRequests': (total or {}).get('requestCount') or sum(w['count'] for w in weight),
+        'weightNote': f'{format_bytes(total_bytes)} in {total_requests} files. Under 2 MB is good for phones.',
+        'totalBytes': total_bytes,
+        'totalRequests': total_requests,
         'requests': requests,
+        'timelineEnd': f'0 s to {format_ms(end)}',
         'thirdParties': third_parties,
+    }
+
+
+def batch_row(summary):
+    """The few numbers the batch table shows for one tested link."""
+    value = {m['name']: m['value'] for m in summary['metrics']}
+    return {
+        'score': summary['score'],
+        'rating': summary['rating'],
+        'lcp': value.get('Main content appears', 'n/a'),
+        'tbt': value.get('Page freezes for', 'n/a'),
+        'cls': value.get('Things jump around', 'n/a'),
     }
 

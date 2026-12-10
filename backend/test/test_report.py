@@ -68,13 +68,37 @@ class ReportTest(unittest.TestCase):
     def test_summarize_plain_numbers(self):
         s = self.s
         self.assertEqual((s['score'], s['rating'], s['device']), (62, 'ok', 'mobile'))
-        self.assertEqual(s['subscores'], [{'name': 'Easy for everyone to use', 'score': 91}])
+        self.assertEqual(s['subscores'], [{'name': 'Easy for everyone to use', 'score': 91, 'rating': 'good'}])
         m = {x['name']: x for x in s['metrics']}
         self.assertEqual((m['Main content appears']['value'], m['Main content appears']['rating']), ('4.2 s', 'poor'))
         self.assertEqual(m['Things jump around']['value'], 'Hardly at all')
         self.assertEqual(m['Server answers in']['rating'], 'ok')
         self.assertFalse(s['field']['wholeSite'])
         self.assertEqual([x['value'] for x in s['field']['metrics']], ['3.1 s', 'Hardly at all'])
+        self.assertRegex(s['field']['note'], 'visited this page')
+
+    def test_view_ready_text(self):
+        s = self.s
+        self.assertEqual(s['verdict'], 'Okay, but visitors notice the wait.')
+        self.assertEqual((s['meta'], s['otherDevice'], s['switchLabel']),
+                         ('https://example.com/ · tested on a phone', 'desktop', 'Now test it on a computer'))
+        self.assertEqual(s['metrics'][0]['ratingWords'], 'slow')
+        self.assertEqual(s['filmstrip'][0]['label'], '300 ms')
+        self.assertEqual([t['impact'] for t in s['tips']], ['Could save about 1.8 s', 'Could save about 300 ms', ''])
+        self.assertEqual(s['tips'][0]['technical'], 'Render blocking. Fix it. Learn more')
+        self.assertEqual([(w['percent'], w['detail']) for w in s['weight']], [(100, '2 KB · 3 files'), (50, '1 KB · 2 files')])
+        self.assertEqual(s['weightNote'], '3 KB in 5 files. Under 2 MB is good for phones.')
+        q = s['requests']
+        self.assertEqual([(x['name'], x['left'], x['width'], x['duration']) for x in q],
+                         [('example.com/', 0, 50, '40 ms'), ('example.com/b.js', 62.5, 37.5, '30 ms')])
+        self.assertEqual(s['timelineEnd'], '0 s to 80 ms')
+        self.assertEqual((s['thirdParties'][1]['size'], s['thirdParties'][1]['blockingTime']), ('1 KB', '20 ms'))
+        self.assertEqual(r.batch_row(s), {'score': 62, 'rating': 'ok', 'lcp': '4.2 s', 'tbt': 'n/a', 'cls': 'Hardly at all'})
+
+    def test_no_field_data_still_has_note(self):
+        s = r.summarize({'lighthouseResult': {'categories': {'performance': {}}, 'audits': {'x': {}}}})
+        self.assertEqual((s['field']['metrics'], s['verdict']), ([], 'We could not score this page.'))
+        self.assertRegex(s['field']['note'], 'not have enough visitor data')
 
     def test_jump_words(self):
         self.assertEqual([r.jump_words(0.3, x) for x in ('good', 'ok', 'poor', 'none')], ['Hardly at all', 'A little', 'A lot', '0.30'])
@@ -93,8 +117,8 @@ class ReportTest(unittest.TestCase):
 
     def test_culprits_weight_timeline_third_parties(self):
         s = self.s
-        self.assertEqual(s['lcpNodes'], [{'label': 'Hero photo', 'snippet': '<img src="a.jpg">'}])
-        self.assertEqual(s['shiftNodes'][0]['label'], 'Banner')
+        self.assertEqual(s['culprits'][0]['nodes'], [{'label': 'Hero photo', 'snippet': '<img src="a.jpg">'}])
+        self.assertEqual(s['culprits'][1]['nodes'][0]['label'], 'Banner')
         self.assertEqual([w['label'] for w in s['weight']], ['Image', 'Script'])
         self.assertEqual((s['totalBytes'], s['totalRequests']), (3000, 5))
         self.assertEqual([q['url'] for q in s['requests']], ['https://example.com/', 'https://example.com/b.js'])
@@ -116,8 +140,8 @@ class ReportTest(unittest.TestCase):
             },
         }}
         s = r.summarize(psi)
-        self.assertEqual(s['lcpNodes'], [{'label': 'Hero', 'snippet': '<img src="h.jpg">'}])
-        self.assertEqual(s['thirdParties'][0], {'name': 'Ads', 'bytes': 900, 'blocking': 97.5})
+        self.assertEqual([c['nodes'] for c in s['culprits']], [[{'label': 'Hero', 'snippet': '<img src="h.jpg">'}]])
+        self.assertEqual(s['thirdParties'][0], {'name': 'Ads', 'bytes': 900, 'blocking': 97.5, 'size': '1 KB', 'blockingTime': '98 ms'})
 
     def test_total_without_counts_falls_back_to_sum(self):
         psi = {'lighthouseResult': {'categories': {'performance': {}}, 'audits': {'resource-summary': {'details': {'items': [

@@ -1,4 +1,5 @@
 # Run with: python3 -m unittest discover test
+import json
 import os
 import sys
 import threading
@@ -82,6 +83,25 @@ class CacheTest(unittest.TestCase):
         res.__enter__.return_value.read.side_effect = [b'{"a": Infinity}', b'']
         with mock.patch.object(a, 'urlopen', return_value=res), self.assertRaises(a.TestError):
             a.fetch_test('https://example.com/', 'mobile')
+
+    def test_batch_streams_dedupes_and_sorts(self):
+        def fake(url, device):
+            score = {'https://slow.com/': 0.2, 'https://fast.com/': 0.95}[url]
+            return {'lighthouseResult': {'categories': {'performance': {'score': score}}, 'audits': {'x': {}}}}
+        with mock.patch.object(a, 'fetch_test', fake), mock.patch.object(a, 'BATCH_LIMIT', 3):
+            res = self.client.post('/api/batch', json={'urls': 'fast.com\nnot-a-link\nfast.com slow.com extra.com', 'device': 'mobile'})
+            events = [json.loads(line) for line in res.get_data(as_text=True).splitlines()]
+        self.assertEqual(len(events), 4)  # start + one per finished test
+        self.assertTrue(all(r['pending'] for r in events[0]['rows']))
+        last = events[-1]
+        self.assertEqual(last['status'], '3 of 3 tested · 2 lines skipped (repeats or over 3)')
+        self.assertEqual([(r['input'], r.get('score')) for r in last['rows']], [('slow.com', 20), ('fast.com', 95), ('not-a-link', None)])
+        self.assertIn('does not look like a website link', last['rows'][2]['error'])
+
+    def test_batch_rejects_empty_and_bad_device(self):
+        self.assertEqual(self.client.post('/api/batch', json={'urls': '  '}).status_code, 400)
+        self.assertEqual(self.client.post('/api/batch', json={'urls': 'a.com', 'device': 'tv'}).status_code, 400)
+        self.assertEqual(self.client.post('/api/batch', data='x').status_code, 400)
 
     def test_security_headers(self):
         res = self.client.get('/')

@@ -7,16 +7,20 @@ import os
 import socket
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 
-from report import friendly_error, normalize_url, summarize
+from report import batch_row, friendly_error, normalize_url, summarize
 
 API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
 TIMEOUT_S = 120
+DEVICES = ('mobile', 'desktop')
+BATCH_LIMIT = 50
+BATCH_PARALLEL = 3
 
 
 
@@ -45,6 +49,7 @@ load_env(os.path.join(ROOT, '.env'))
 GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '').strip()
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'frontend'), static_url_path='')
+app.config['MAX_CONTENT_LENGTH'] = 256 * 1024  # a batch is at most 50 links; refuse huge bodies
 CACHE_MAX = 500  # reports kept; the oldest goes first
 CACHE_TTL_S = 3600  # after this a site is tested again, so fixes show up
 cache = {}  # "device|url" -> (time, summary), oldest first, so switching back is instant
@@ -150,14 +155,13 @@ def index():
     return app.send_static_file('index.html')
 
 
-@app.get('/api/report')
-def report():
-    url = normalize_url(request.args.get('url'))
-    device = request.args.get('device', 'mobile')
+def get_report(raw_url, device, ip):
+    """Checks the link, then returns the cached or freshly tested summary. Raises TestError with the HTTP status."""
+    url = normalize_url(raw_url)
     if not url:
-        return jsonify(error='That does not look like a website link. Try something like yourwebsite.com'), 400
-    if device not in ('mobile', 'desktop'):
-        return jsonify(error='Device must be mobile or desktop.'), 400
+        raise TestError('That does not look like a website link. Try something like yourwebsite.com', 400)
+    if device not in DEVICES:
+        raise TestError('Device must be mobile or desktop.', 400)
     key = f'{device}|{url}'
     with _guard:
         entry = _key_locks.setdefault(key, [threading.Lock(), 0])
@@ -166,18 +170,15 @@ def report():
         with entry[0]:
             summary = cached(key)
             if summary is None:
-                # shortcut: remote_addr is the proxy's address behind a reverse proxy; use ProxyFix there.
-                if not allow(request.remote_addr):
-                    return jsonify(error='You have run a lot of tests in the last hour. Please try again later.'), 429
+                if not allow(ip):
+                    raise TestError('You have run a lot of tests in the last hour. Please try again later.', 429)
                 if not _running.acquire(blocking=False):
-                    return jsonify(error='Snappy is busy running other tests. Please try again in a minute.'), 503
+                    raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
                 try:
                     summary = summarize(fetch_test(url, device))
-                except TestError as err:
-                    return jsonify(error=str(err)), err.status
                 except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
                     # Google's answer had an odd shape; Python's own message means nothing to visitors.
-                    return jsonify(error='Unexpected answer from Google.'), 502
+                    raise TestError('Unexpected answer from Google.')
                 finally:
                     _running.release()
                 store(key, summary)
@@ -186,7 +187,65 @@ def report():
             entry[1] -= 1
             if not entry[1]:
                 del _key_locks[key]
-    return jsonify(summary)
+    return summary
+
+
+@app.get('/api/report')
+def report():
+    try:
+        # shortcut: remote_addr is the proxy's address behind a reverse proxy; use ProxyFix there.
+        return jsonify(get_report(request.args.get('url'), request.args.get('device', 'mobile'), request.remote_addr))
+    except TestError as err:
+        return jsonify(error=str(err)), err.status
+
+
+def _batch_rank(row):
+    # Slowest first; unscored then failed tests at the bottom.
+    if 'error' in row:
+        return 102
+    return 101 if row.get('score') is None else row['score']
+
+
+@app.post('/api/batch')
+def batch():
+    """Tests many links, BATCH_PARALLEL at a time, streaming one JSON line of table state per finished test."""
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+    device = body.get('device', 'mobile')
+    if device not in DEVICES:
+        return jsonify(error='Device must be mobile or desktop.'), 400
+    lines = str(body.get('urls') or '').split()
+    links = list(dict.fromkeys(lines))[:BATCH_LIMIT]  # the server checks each link; bad ones become failed rows
+    if not links:
+        return jsonify(error='Paste at least one website link, like yourwebsite.com'), 400
+    skipped = len(lines) - len(links)
+    ip = request.remote_addr
+
+    def run(link):
+        try:
+            return {'input': link, **batch_row(get_report(link, device, ip))}
+        except TestError as err:
+            return {'input': link, 'error': str(err)}
+
+    def state(rows, done):
+        note = f' · {skipped} lines skipped (repeats or over {BATCH_LIMIT})' if skipped else ''
+        return json.dumps({'status': f'{done} of {len(rows)} tested{note}', 'rows': rows}) + '\n'
+
+    def stream():
+        rows = [{'input': link, 'pending': True} for link in links]
+        pool = ThreadPoolExecutor(BATCH_PARALLEL)
+        try:
+            futures = {pool.submit(run, link): i for i, link in enumerate(links)}
+            yield state(rows, 0)
+            for done, f in enumerate(as_completed(futures), 1):
+                rows[futures[f]] = f.result()
+                if done == len(rows):
+                    rows.sort(key=_batch_rank)
+                yield state(rows, done)
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)  # visitor left: skip the tests not started yet
+
+    return Response(stream(), mimetype='application/x-ndjson')
 
 
 if __name__ == '__main__':

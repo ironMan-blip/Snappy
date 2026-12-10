@@ -77,7 +77,7 @@ The key stays on the server and never reaches the browser.
 ```
 .
 ├── backend/
-│   ├── app.py          Flask server: serves frontend/, GET /api/report calls Google and returns the summary
+│   ├── app.py          Flask server: serves frontend/, GET /api/report and POST /api/batch
 │   ├── report.py       Pure logic: Google's answer → plain-English summary
 │   ├── requirements.txt  Flask
 │   └── test/
@@ -86,7 +86,7 @@ The key stays on the server and never reaches the browser.
 │   ├── index.html      Page markup: hero/test form, report, batch, how it works, FAQ
 │   ├── tailwind.css    Tailwind CSS v4 source: colour, type and motion tokens
 │   ├── style.css       Built from tailwind.css (do not edit; run npm run build:css)
-│   └── app.js          Browser logic: calls /api/report, waiting state, report rendering, batch queue
+│   └── app.js          View only: calls the API and renders the fields it gets back
 ├── .env                GOOGLE_API_KEY (optional, git-ignored)
 ├── README.txt          Setup guide for non-technical users
 └── .taste-skill/       Design direction and screenshots from the design inspection
@@ -96,7 +96,7 @@ The key stays on the server and never reaches the browser.
 
 ```mermaid
 flowchart LR
-    Browser[frontend/app.js] -- "GET /api/report?url&device" --> App[app.py]
+    Browser[frontend/app.js] -- "GET /api/report?url&device<br>POST /api/batch" --> App[app.py]
     App -- normalize_url --> Report[report.py]
     App -- "runPagespeed + key" --> PSI[Google PageSpeed v5]
     App -- summarize --> Report
@@ -104,7 +104,10 @@ flowchart LR
 ```
 
 ### `GET /api/report?url=…&device=mobile|desktop`
-Returns the summary JSON `{ url, device, fetchTime, score, rating, subscores, metrics, field, filmstrip, finalShot, tips, lcpNodes, shiftNodes, weight, totalBytes, totalRequests, requests, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link or device, 502/504 for Google failures and timeouts (120 s).
+Returns the summary JSON `{ url, device, otherDevice, switchLabel, meta, fetchTime, score, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, culprits, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link or device, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences and bar percentages are all computed on the server.
+
+### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop" }`
+Dedupes the lines, keeps the first 50, tests 3 at a time through the same cache and limits as `/api/report`, and streams NDJSON: one `{ status, rows }` line at the start and after each finished test. Rows are `{ input, pending }`, `{ input, error }` or `{ input, score, rating, lcp, tbt, cls }`; the last line is sorted slowest first, failed at the bottom.
 
 ### `report.py` (pure, testable)
 | Function | Purpose |
@@ -119,7 +122,7 @@ Returns the summary JSON `{ url, device, fetchTime, score, rating, subscores, me
 
 Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and Lighthouse 12 `*-insight` IDs). To support a new check, add a line to the map.
 
-`frontend/app.js` keeps small display helpers (`formatMs`, `formatBytes`, `rateScore`, `verdict`) for rendering.
+`frontend/app.js` holds no logic beyond rendering: it maps ratings to colour classes, formats the test time in the visitor's own time zone, and shows fixed empty-state text.
 
 ---
 
@@ -138,7 +141,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 python3 -m unittest discover backend/test
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. Current status: **9/9 passing**. `frontend/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. Current status: **22/22 passing**. `frontend/app.js` has no automated tests.
 
 ---
 
@@ -146,8 +149,8 @@ The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatter
 
 - **Name:** replace "Snappy" in `frontend/index.html`.
 - **Colours and layout:** Tailwind utility classes in `frontend/index.html` and `frontend/app.js`; tokens in `frontend/tailwind.css`. Rebuild with `npm install && npm run build:css` (or `npm run watch:css` while editing).
-- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `frontend/app.js`. Google timeout: `TIMEOUT_S` in `app.py`.
-- **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES` and `PLAIN_TIPS` in `report.py`.
+- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `app.py`. Google timeout: `TIMEOUT_S` in `app.py`.
+- **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES`, `PLAIN_TIPS`, `VERDICTS` and the other text in `summarize` in `report.py`.
 
 ---
 
