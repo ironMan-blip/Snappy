@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "start": "sh start.sh",
+    "build:css": "tailwindcss -i frontend/tailwind.css -o frontend/style.css --minify",
+    "watch:css": "tailwindcss -i frontend/tailwind.css -o frontend/style.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

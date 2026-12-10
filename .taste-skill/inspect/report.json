@@ -1,6 +1,6 @@
 {
- "url": "index.html",
- "at": "2026-12-10T10:27:57.238Z",
+ "url": "frontend/index.html",
+ "at": "2026-12-10T11:34:22.476Z",
  "allow": [],
  "viewports": [
   {
@@ -11,14 +11,14 @@
    "filled": [
     0.31,
     0.78,
-    0.16,
-    0.41,
+    0.1,
+    0.39,
     0.45
    ],
    "motion": {
-    "elements": 21,
+    "elements": 20,
     "css": 4,
-    "transitions": 17,
+    "transitions": 16,
     "scripted": 0,
     "videos": 0,
     "playingVideos": 0
@@ -29,9 +29,9 @@
      "h": 900
     },
     "page": {
-     "height": 4020,
-     "screens": 4.5,
-     "words": 236,
+     "height": 3993,
+     "screens": 4.4,
+     "words": 240,
      "img": 1,
      "video": 0,
      "canvas": 0,
@@ -39,7 +39,7 @@
      "sections": 5,
      "horizontalOverflow": 0,
      "overflowCulprits": [],
-     "uiFragments": 12,
+     "uiFragments": 11,
      "uiAbuse": false,
      "realPictures": 0,
      "videoCount": 0,
@@ -117,7 +117,7 @@
       "align": "left",
       "position": "left",
       "widthRatio": 0.27,
-      "top": 1262,
+      "top": 1293,
       "tag": "h2",
       "kind": "heading"
      },
@@ -138,7 +138,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.58,
-      "top": 1997,
+      "top": 2028,
       "tag": "h2",
       "kind": "heading"
      },
@@ -159,7 +159,7 @@
       "align": "left",
       "position": "left",
       "widthRatio": 0.31,
-      "top": 3124,
+      "top": 3099,
       "tag": "h2",
       "kind": "heading"
      }
@@ -234,7 +234,7 @@
      "sectionBgs": [
       {
        "color": "#eff0f1",
-       "top": 1132,
+       "top": 1164,
        "hsl": {
         "h": 210,
         "s": 0.07,
@@ -245,7 +245,7 @@
      "textColors": [
       {
        "color": "#eff0f1",
-       "share": 0.82
+       "share": 0.8
       },
       {
        "color": "#18191b",
@@ -253,11 +253,11 @@
       },
       {
        "color": "#a9abb0",
-       "share": 0.04
+       "share": 0.06
       },
       {
        "color": "#4a4d52",
-       "share": 0.02
+       "share": 0.01
       }
      ],
      "button": {
@@ -326,14 +326,14 @@
    "screens": 4,
    "filled": [
     0.58,
-    0.74,
-    0.35,
-    0.64
+    0.76,
+    0.47,
+    0.63
    ],
    "motion": {
-    "elements": 21,
+    "elements": 20,
     "css": 4,
-    "transitions": 17,
+    "transitions": 16,
     "scripted": 0,
     "videos": 0,
     "playingVideos": 0
@@ -344,9 +344,9 @@
      "h": 1024
     },
     "page": {
-     "height": 3882,
+     "height": 3851,
      "screens": 3.8,
-     "words": 232,
+     "words": 236,
      "img": 1,
      "video": 0,
      "canvas": 0,
@@ -354,7 +354,7 @@
      "sections": 5,
      "horizontalOverflow": 0,
      "overflowCulprits": [],
-     "uiFragments": 12,
+     "uiFragments": 11,
      "uiAbuse": false,
      "realPictures": 0,
      "videoCount": 0,
@@ -432,7 +432,7 @@
       "align": "left",
       "position": "left",
       "widthRatio": 0.36,
-      "top": 1033,
+      "top": 1064,
       "tag": "h2",
       "kind": "heading"
      },
@@ -453,7 +453,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.92,
-      "top": 1860,
+      "top": 1892,
       "tag": "h2",
       "kind": "heading"
      },
@@ -474,7 +474,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.94,
-      "top": 2884,
+      "top": 2858,
       "tag": "h2",
       "kind": "heading"
      }
@@ -558,7 +558,7 @@
       },
       {
        "color": "#eff0f1",
-       "top": 961,
+       "top": 992,
        "hsl": {
         "h": 210,
         "s": 0.07,
@@ -567,7 +567,7 @@
       },
       {
        "color": "#e1e3e5",
-       "top": 1267,
+       "top": 1298,
        "hsl": {
         "h": 210,
         "s": 0.07,
@@ -578,7 +578,7 @@
      "textColors": [
       {
        "color": "#eff0f1",
-       "share": 0.82
+       "share": 0.79
       },
       {
        "color": "#18191b",
@@ -586,7 +586,7 @@
       },
       {
        "color": "#a9abb0",
-       "share": 0.04
+       "share": 0.06
       },
       {
        "color": "#4a4d52",
@@ -658,16 +658,16 @@
    "load": "load",
    "screens": 5,
    "filled": [
-    0.55,
-    0.93,
-    0.46,
-    0.76,
-    0.69
+    0.61,
+    0.87,
+    0.38,
+    0.64,
+    0.8
    ],
    "motion": {
-    "elements": 21,
+    "elements": 20,
     "css": 4,
-    "transitions": 17,
+    "transitions": 16,
     "scripted": 0,
     "videos": 0,
     "playingVideos": 0
@@ -678,9 +678,9 @@
      "h": 844
     },
     "page": {
-     "height": 4041,
-     "screens": 4.8,
-     "words": 232,
+     "height": 3998,
+     "screens": 4.7,
+     "words": 236,
      "img": 1,
      "video": 0,
      "canvas": 0,
@@ -688,7 +688,7 @@
      "sections": 5,
      "horizontalOverflow": 0,
      "overflowCulprits": [],
-     "uiFragments": 12,
+     "uiFragments": 11,
      "uiAbuse": false,
      "realPictures": 0,
      "videoCount": 0,
@@ -787,7 +787,7 @@
       "align": "left",
       "position": "left",
       "widthRatio": 0.52,
-      "top": 950,
+      "top": 1004,
       "tag": "h2",
       "kind": "heading"
      },
@@ -808,7 +808,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.9,
-      "top": 1840,
+      "top": 1895,
       "tag": "h2",
       "kind": "heading"
      },
@@ -822,14 +822,14 @@
       "font": "Work Sans",
       "weight": 300,
       "tracking": -0.02,
-      "leading": 1.55,
+      "leading": 1.33,
       "upper": false,
       "italic": false,
       "mono": false,
       "align": "left",
       "position": "right",
       "widthRatio": 0.14,
-      "top": 2687,
+      "top": 2651,
       "tag": "span",
       "kind": "heading"
      },
@@ -850,7 +850,7 @@
       "align": "left",
       "position": "center",
       "widthRatio": 0.9,
-      "top": 2989,
+      "top": 2951,
       "tag": "h2",
       "kind": "heading"
      }
@@ -933,8 +933,17 @@
        }
       },
       {
+       "color": "#222427",
+       "top": 451,
+       "hsl": {
+        "h": 216,
+        "s": 0.07,
+        "l": 0.14
+       }
+      },
+      {
        "color": "#eff0f1",
-       "top": 878,
+       "top": 932,
        "hsl": {
         "h": 210,
         "s": 0.07,
@@ -943,7 +952,7 @@
       },
       {
        "color": "#e1e3e5",
-       "top": 1155,
+       "top": 1210,
        "hsl": {
         "h": 210,
         "s": 0.07,
@@ -954,7 +963,7 @@
      "textColors": [
       {
        "color": "#eff0f1",
-       "share": 0.82
+       "share": 0.79
       },
       {
        "color": "#18191b",
@@ -962,7 +971,7 @@
       },
       {
        "color": "#a9abb0",
-       "share": 0.04
+       "share": 0.06
       },
       {
        "color": "#4a4d52",
@@ -1017,7 +1026,7 @@
        "count": 4,
        "iconTopped": false,
        "rounded": true,
-       "top": 3314
+       "top": 3275
       }
      ]
     },
@@ -1056,26 +1065,26 @@
   {
    "viewport": "desktop",
    "width": 1440,
-   "fold": "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/desktop-fold.jpg",
+   "fold": "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/desktop-fold.jpg",
    "pages": [
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/desktop-page-01.jpg",
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/desktop-page-02.jpg"
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/desktop-page-01.jpg",
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/desktop-page-02.jpg"
    ]
   },
   {
    "viewport": "tablet",
    "width": 768,
-   "fold": "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/tablet-fold.jpg",
+   "fold": "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/tablet-fold.jpg",
    "pages": [
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/tablet-page-01.jpg"
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/tablet-page-01.jpg"
    ]
   },
   {
    "viewport": "mobile",
    "width": 390,
-   "fold": "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/mobile-fold.jpg",
+   "fold": "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/mobile-fold.jpg",
    "pages": [
-    "/Users/mashrafimahmudrafi/Desktop/sp_copy/.taste-skill/inspect/mobile-page-01.jpg"
+    "/Users/mashrafimahmudrafi/Desktop/Snappy/.taste-skill/inspect/mobile-page-01.jpg"
    ]
   }
  ]

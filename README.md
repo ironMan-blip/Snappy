@@ -1,0 +1,164 @@
+# Snappy
+
+A plain-English website speed test. Paste a link and you get a report: a speed score, what slows the page down, and what to fix first.
+
+Snappy is a small Python (Flask) app. The server calls Google's free on [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started), which runs Lighthouse, and rewrites Google's answer in words that people who are not developers can understand.
+
+> For non-technical setup steps, see [`README.txt`](README.txt). The app's error messages point users to that file.
+
+---
+
+## Features
+
+**Single-page test** (`#test`)
+- Accepts `example.com`, `www.example.com/page` or a full `http(s)://` link. Snappy adds the scheme itself and rejects input that is not a link.
+- Tests on a **mobile** (default) or **desktop** device. After a report, one button re-runs the test on the other device.
+- Shows rotating "what is happening" messages and a progress bar while it waits. A test takes 20–60 s. Snappy stops waiting after 120 s.
+- The server keeps results in memory (keyed by `device|url`), so it does not fetch a page twice while it runs.
+
+**Report** (`#report`)
+| Section | What it shows |
+|---|---|
+| Score ring + verdict | Performance score 0–100: good ≥ 90, okay 50–89, poor < 50. |
+| Subscores | Accessibility ("Easy for everyone to use"), Best practices ("Built the safe, modern way"), SEO ("Easy for Google to find"). |
+| Final screenshot | The page as it looked when it finished loading. |
+| Filmstrip | Screenshots taken during the load. |
+| Key numbers (lab) | Main content appears (LCP), First thing appears (FCP), Page looks complete (Speed Index), Page freezes for (TBT), Things jump around (CLS), Server answers in (TTFB). |
+| Real visitors (field) | Chrome UX Report data from the last 28 days (LCP, INP, CLS, FCP, TTFB), when the site has enough traffic. If the page has no data of its own, Snappy shows the whole site's data instead. |
+| What to fix first | Up to 8 failing Lighthouse checks, sorted by time saved. About 40 known checks have plain-English text. Unknown checks show Lighthouse's own title. |
+| The parts we found | The main content element (LCP) and the elements that move (layout shifts), with HTML snippets. |
+| Page weight | Download size and file count by type (images, scripts, fonts…). |
+| Loading timeline | A waterfall of the first 30 network requests. |
+| Third parties | Up to 10 outside companies (ads, analytics, chat) with their size and the time they block the page. |
+
+**Batch test** (`#batch`)
+- Tests up to **50** links (one per line), **3 at a time**.
+- Skips repeated lines and tells you how many it skipped. Lines that are not links show as failed rows.
+- Sorts the results slowest first, with failed tests at the bottom. Each row has a "Full report" button.
+
+**Also on the page:** a "How it works" section, an FAQ, and entrance animations on scroll (through `IntersectionObserver`, with a fallback for browsers that do not have it).
+
+---
+
+## Getting started
+
+### 1. Get a free Google API key
+Google usually refuses tests sent without a key (HTTP 429).
+
+1. Open <https://console.cloud.google.com> and create a project.
+2. Enable **PageSpeed Insights API**.
+3. Go to **APIs & Services → Credentials → Create credentials → API key**.
+
+The free quota is about 25,000 tests a day.
+
+### 2. Install and run
+You need Python 3.9 or later.
+
+Put `GOOGLE_API_KEY=...` in `.env`, then run `./start.sh`. On first run it creates `.venv` and installs the requirements. Or do it by hand:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt
+GOOGLE_API_KEY='AIzaSy...' .venv/bin/python backend/app.py   # then open http://localhost:8000
+```
+
+Set `PORT` to use another port.
+
+---
+
+## Deploying
+
+Run `app.py` on any host that runs Python (for production, put it behind a WSGI server such as gunicorn: `gunicorn --chdir backend app:app`). Set `GOOGLE_API_KEY` as an environment variable.
+
+The key stays on the server and never reaches the browser.
+
+---
+
+## Project structure
+
+```
+.
+├── backend/
+│   ├── app.py          Flask server: serves frontend/, GET /api/report and POST /api/batch
+│   ├── report.py       Pure logic: Google's answer → plain-English summary
+│   ├── requirements.txt  Flask
+│   └── test/
+│       └── test_report.py  unittest tests for report.py
+├── frontend/
+│   ├── index.html      Page markup: hero/test form, report, batch, how it works, FAQ
+│   ├── tailwind.css    Tailwind CSS v4 source: colour, type and motion tokens
+│   ├── style.css       Built from tailwind.css (do not edit; run npm run build:css)
+│   └── app.js          View only: calls the API and renders the fields it gets back
+├── .env                GOOGLE_API_KEY (optional, git-ignored)
+├── README.txt          Setup guide for non-technical users
+└── .taste-skill/       Design direction and screenshots from the design inspection
+```
+
+### Flow
+
+```mermaid
+flowchart LR
+    Browser[frontend/app.js] -- "GET /api/report?url&device<br>POST /api/batch" --> App[app.py]
+    App -- normalize_url --> Report[report.py]
+    App -- "runPagespeed + key" --> PSI[Google PageSpeed v5]
+    App -- summarize --> Report
+    App -- "JSON summary or {error}" --> Browser
+```
+
+### `GET /api/report?url=…&device=mobile|desktop`
+Returns the summary JSON `{ url, device, otherDevice, switchLabel, meta, fetchTime, score, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, culprits, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link or device, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences and bar percentages are all computed on the server.
+
+### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop" }`
+Dedupes the lines, keeps the first 50, tests 3 at a time through the same cache and limits as `/api/report`, and streams NDJSON: one `{ status, rows }` line at the start and after each finished test. Rows are `{ input, pending }`, `{ input, error }` or `{ input, score, rating, lcp, tbt, cls }`; the last line is sorted slowest first, failed at the bottom.
+
+### `report.py` (pure, testable)
+| Function | Purpose |
+|---|---|
+| `summarize(psi)` | Turns a raw PageSpeed v5 answer into the summary above. Raises `ValueError` if the answer is broken. |
+| `normalize_url(input)` | Returns a full `https://…` URL, or `None` if the input is not a link. |
+| `friendly_error(status, message)` | Turns HTTP and Lighthouse errors into plain-English messages. |
+| `rate_score(score)` | Lighthouse score 0–1 → `good` / `ok` / `poor` / `none`. |
+| `rate_server(ms)` | TTFB bands from web.dev: ≤ 800 ms good, ≤ 1800 ms ok, otherwise poor. |
+| `format_ms`, `format_bytes` | Formatting (`1.2 s`, `340 ms`, `1.4 MB`, `12 KB`). |
+| `collect_nodes(details)` | Finds every page element that an audit mentions, however deeply nested. |
+
+Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and Lighthouse 12 `*-insight` IDs). To support a new check, add a line to the map.
+
+`frontend/app.js` holds no logic beyond rendering: it maps ratings to colour classes, formats the test time in the visitor's own time zone, and shows fixed empty-state text.
+
+---
+
+## Security notes
+
+- The page puts everything from Google on the page with `textContent`, never as HTML.
+- Screenshot data is kept only if it is a base64 `data:image/jpeg|png|webp` URI. Other values, such as `javascript:` URLs, are dropped.
+- Lighthouse's markdown links are removed from check descriptions.
+- The API key lives only in the server's environment. The server serves only files in `frontend/`.
+
+---
+
+## Tests
+
+```sh
+python3 -m unittest discover backend/test
+```
+
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. Current status: **22/22 passing**. `frontend/app.js` has no automated tests.
+
+---
+
+## Customising
+
+- **Name:** replace "Snappy" in `frontend/index.html`.
+- **Colours and layout:** Tailwind utility classes in `frontend/index.html` and `frontend/app.js`; tokens in `frontend/tailwind.css`. Rebuild with `npm install && npm run build:css` (or `npm run watch:css` while editing).
+- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `app.py`. Google timeout: `TIMEOUT_S` in `app.py`.
+- **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES`, `PLAIN_TIPS`, `VERDICTS` and the other text in `summarize` in `report.py`.
+
+---
+
+## Limits
+
+- Scores vary a few points from one run to the next. Run the test 2–3 times and use the middle result.
+- Small sites often have no real-visitor (field) data.
+- Snappy tells you what to fix. It cannot change the site for you.
+- It tests the website, not your own internet connection. The test runs on Google's computers.
