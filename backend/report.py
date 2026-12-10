@@ -2,6 +2,7 @@
 
 No web code here, so it can be tested with `python3 -m unittest`.
 """
+import ipaddress
 import math
 import re
 from urllib.parse import urlsplit
@@ -128,7 +129,8 @@ def format_bytes(b):
 def normalize_url(raw):
     """Accepts "example.com", "www.example.com/page" or a full link. Returns None for anything else."""
     raw = str(raw or '').strip()
-    if not raw or re.search(r'\s', raw):
+    # Browsers and Google cap links near 2 KB; control characters have no business in a link.
+    if not raw or len(raw) > 2048 or re.search(r'[\s\x00-\x1f\x7f]', raw):
         return None
     if not re.match(r'^https?://', raw, re.I):
         # "mailto:a@b.com" would otherwise pass as user "mailto:a" at host b.com; "host:8080" is fine.
@@ -145,7 +147,17 @@ def normalize_url(raw):
         return None
     if '@' in u.netloc:  # a login in the link would be sent to Google, cached and shown in the report
         return None
-    url = f"{u.scheme.lower()}://{u.netloc.lower()}{u.path or '/'}"
+    try:
+        # IDNA maps look-alikes ("ｅxample") and invisible soft hyphens to the real name, or fails.
+        host = u.hostname.encode('idna').decode('ascii').lower()
+    except UnicodeError:
+        return None
+    try:
+        if not ipaddress.ip_address(host).is_global:  # 127.0.0.1, 10.x, 169.254.x: nothing Google can test
+            return None
+    except ValueError:
+        pass  # a name, not an IP address
+    url = f"{u.scheme.lower()}://{host}{f':{u.port}' if u.port else ''}{u.path or '/'}"
     if u.query:
         url += '?' + u.query
     if u.fragment:

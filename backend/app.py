@@ -49,7 +49,15 @@ CACHE_MAX = 500  # reports kept; the oldest goes first
 CACHE_TTL_S = 3600  # after this a site is tested again, so fixes show up
 cache = {}  # "device|url" -> (time, summary), oldest first, so switching back is instant
 _key_locks = {}  # "device|url" -> [lock, requests using it], so a second request for a running test waits for it
-_guard = threading.Lock()  # guards cache and _key_locks
+_guard = threading.Lock()  # guards cache, _key_locks and _recent
+MAX_RUNNING = 8  # Google tests at once across all visitors; a batch uses 3
+_running = threading.BoundedSemaphore(MAX_RUNNING)
+IP_LIMIT = 100  # new (uncached) tests per visitor per window: a 50-link batch on both devices
+IP_WINDOW_S = 3600
+_recent = {}  # visitor IP -> times of their recent uncached tests
+CSP = ("default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; "
+       "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
 def cached(key):
@@ -58,12 +66,31 @@ def cached(key):
         return hit[1] if hit and time.monotonic() - hit[0] < CACHE_TTL_S else None
 
 
+def allow(ip):
+    """Counts one uncached test for this visitor; False once they hit IP_LIMIT in IP_WINDOW_S."""
+    now = time.monotonic()
+    with _guard:
+        if len(_recent) > 10000:  # forget idle visitors so the table stays small
+            for k in [k for k, ts in _recent.items() if now - ts[-1] >= IP_WINDOW_S]:
+                del _recent[k]
+        times = [t for t in _recent.get(ip, ()) if now - t < IP_WINDOW_S]
+        ok = len(times) < IP_LIMIT
+        if ok:
+            times.append(now)
+        _recent[ip] = times
+        return ok
+
+
 def store(key, summary):
     with _guard:
         cache.pop(key, None)  # re-insert so it counts as newest
         cache[key] = (time.monotonic(), summary)
         while len(cache) > CACHE_MAX:
             del cache[next(iter(cache))]
+
+
+def _no_constant(name):
+    raise ValueError(f'{name} is not a number')  # NaN/Infinity would crash the summary
 
 
 class TestError(Exception):
@@ -86,7 +113,7 @@ def fetch_test(url, device):
                 if time.monotonic() > deadline:
                     raise TimeoutError
                 chunks.append(chunk)
-            data = json.loads(b''.join(chunks))
+            data = json.loads(b''.join(chunks), parse_constant=_no_constant)
     except HTTPError as err:
         try:
             body = json.load(err)
@@ -110,6 +137,14 @@ def fetch_test(url, device):
     return data
 
 
+@app.after_request
+def security_headers(res):
+    res.headers.setdefault('Content-Security-Policy', CSP)
+    res.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    res.headers.setdefault('Referrer-Policy', 'no-referrer')
+    return res
+
+
 @app.get('/')
 def index():
     return app.send_static_file('index.html')
@@ -131,12 +166,20 @@ def report():
         with entry[0]:
             summary = cached(key)
             if summary is None:
+                # shortcut: remote_addr is the proxy's address behind a reverse proxy; use ProxyFix there.
+                if not allow(request.remote_addr):
+                    return jsonify(error='You have run a lot of tests in the last hour. Please try again later.'), 429
+                if not _running.acquire(blocking=False):
+                    return jsonify(error='Snappy is busy running other tests. Please try again in a minute.'), 503
                 try:
                     summary = summarize(fetch_test(url, device))
                 except TestError as err:
                     return jsonify(error=str(err)), err.status
-                except ValueError as err:
-                    return jsonify(error=str(err)), 502
+                except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                    # Google's answer had an odd shape; Python's own message means nothing to visitors.
+                    return jsonify(error='Unexpected answer from Google.'), 502
+                finally:
+                    _running.release()
                 store(key, summary)
     finally:
         with _guard:

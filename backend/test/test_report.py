@@ -137,8 +137,15 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(r.normalize_url('example.com:8080/a'), 'https://example.com:8080/a')
         self.assertEqual(r.normalize_url('  http://shop.example.com/a?b=1 '), 'http://shop.example.com/a?b=1')
         self.assertEqual(r.normalize_url('example.com.'), 'https://example.com./')
+        self.assertEqual(r.normalize_url('8.8.8.8'), 'https://8.8.8.8/')
+        # Look-alike and invisible characters in the name map to the real name.
+        self.assertEqual(r.normalize_url('\uff45xample.com'), 'https://example.com/')
+        self.assertEqual(r.normalize_url('exa\u00admple.com'), 'https://example.com/')
+        self.assertEqual(r.normalize_url('b\u00fccher.de'), 'https://xn--bcher-kva.de/')
         for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', 'mailto:a@b.com', None,
-                    '.', '.com', 'a..b', 'example.com:0', 'http://user:pw@example.com', 'http://example.com\\@evil.com'):
+                    '.', '.com', 'a..b', 'example.com:0', 'http://user:pw@example.com', 'http://example.com\\@evil.com',
+                    '127.0.0.1', 'http://10.0.0.1/', 'http://169.254.169.254/latest', 'ex\x00ample.com',
+                    'example.com/\x7f', 'example.com/' + 'a' * 2048):
             self.assertIsNone(r.normalize_url(bad), bad)
 
     def test_friendly_error_and_formatting(self):

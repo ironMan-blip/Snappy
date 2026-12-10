@@ -16,6 +16,7 @@ class CacheTest(unittest.TestCase):
     def setUp(self):
         a.cache.clear()
         a._key_locks.clear()
+        a._recent.clear()
         self.client = a.app.test_client()
 
     def get(self, url='example.com'):
@@ -50,6 +51,42 @@ class CacheTest(unittest.TestCase):
             with mock.patch.object(a, 'CACHE_TTL_S', 0):
                 self.get('c.com')
             self.assertEqual(f.call_count, 4)  # expired, tested again
+
+
+    def test_visitor_limit_counts_only_new_tests(self):
+        with mock.patch.object(a, 'fetch_test', return_value=PSI) as f, mock.patch.object(a, 'IP_LIMIT', 2):
+            self.assertEqual(self.get('a.com').status_code, 200)
+            self.assertEqual(self.get('b.com').status_code, 200)
+            self.assertEqual(self.get('a.com').status_code, 200)  # cached, not counted
+            self.assertEqual(self.get('c.com').status_code, 429)
+        self.assertEqual(f.call_count, 2)
+
+    def test_busy_when_all_slots_taken(self):
+        with mock.patch.object(a, '_running', threading.BoundedSemaphore(1)):
+            a._running.acquire()
+            with mock.patch.object(a, 'fetch_test', return_value=PSI) as f:
+                self.assertEqual(self.get().status_code, 503)
+            f.assert_not_called()
+            a._running.release()
+            with mock.patch.object(a, 'fetch_test', return_value=PSI):
+                self.assertEqual(self.get().status_code, 200)
+
+    def test_odd_google_answer_is_502_without_python_detail(self):
+        bad = {'lighthouseResult': {'categories': {'performance': {'score': 'x'}}, 'audits': {'x': {}}}}
+        with mock.patch.object(a, 'fetch_test', return_value=bad):
+            res = self.get()
+        self.assertEqual((res.status_code, res.get_json()), (502, {'error': 'Unexpected answer from Google.'}))
+
+    def test_nan_from_google_rejected(self):
+        res = mock.MagicMock()
+        res.__enter__.return_value.read.side_effect = [b'{"a": Infinity}', b'']
+        with mock.patch.object(a, 'urlopen', return_value=res), self.assertRaises(a.TestError):
+            a.fetch_test('https://example.com/', 'mobile')
+
+    def test_security_headers(self):
+        res = self.client.get('/')
+        self.assertIn("frame-ancestors 'none'", res.headers['Content-Security-Policy'])
+        self.assertEqual(res.headers['X-Content-Type-Options'], 'nosniff')
 
 
 if __name__ == '__main__':
