@@ -22,7 +22,7 @@ You need Python 3.9 or later (macOS: type python3 in Terminal to check).
 Open Terminal in this folder and run:
 
      python3 -m venv .venv
-     .venv/bin/pip install -r requirements.txt
+     .venv/bin/pip install -r backend/requirements.txt
 
 
 STEP 3: USE IT
@@ -33,7 +33,7 @@ Make a file named .env in this folder with one line (your key after the =):
 
 Then in Terminal, in this folder, run:
 
-     .venv/bin/python app.py
+     .venv/bin/python backend/app.py
 
 Then open http://localhost:8000 in your browser. Paste a link and click "Check speed".
 A test takes 20 to 60 seconds. Press Ctrl+C in Terminal to stop Snappy.
@@ -44,9 +44,9 @@ Free limit: about 25,000 tests a day, far more than you need.
 
 WHAT IS IN THIS FOLDER
 ----------------------
-  app.py         the server: runs the tests through Google
-  report.py      turns Google's answer into plain English
-  static/        the page (index.html, style.css, app.js)
-  test/          a self-check for developers (python3 -m unittest discover test)
+  backend/       the server: app.py runs the tests through Google,
+                 report.py turns Google's answer into plain English
+  frontend/      the page (index.html, style.css, app.js)
+  backend/test/  a self-check for developers (python3 -m unittest discover backend/test)
 
-To rename the site, replace the word "Snappy" in static/index.html.
+To rename the site, replace the word "Snappy" in frontend/index.html.

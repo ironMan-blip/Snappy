@@ -56,8 +56,8 @@ You need Python 3.9 or later.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-GOOGLE_API_KEY='AIzaSy...' .venv/bin/python app.py   # then open http://localhost:8000
+.venv/bin/pip install -r backend/requirements.txt
+GOOGLE_API_KEY='AIzaSy...' .venv/bin/python backend/app.py   # then open http://localhost:8000
 ```
 
 Set `PORT` to use another port.
@@ -66,7 +66,7 @@ Set `PORT` to use another port.
 
 ## Deploying
 
-Run `app.py` on any host that runs Python (for production, put it behind a WSGI server such as gunicorn: `gunicorn app:app`). Set `GOOGLE_API_KEY` as an environment variable.
+Run `app.py` on any host that runs Python (for production, put it behind a WSGI server such as gunicorn: `gunicorn --chdir backend app:app`). Set `GOOGLE_API_KEY` as an environment variable.
 
 The key stays on the server and never reaches the browser.
 
@@ -76,15 +76,17 @@ The key stays on the server and never reaches the browser.
 
 ```
 .
-├── app.py              Flask server: serves static/, GET /api/report calls Google and returns the summary
-├── report.py           Pure logic: Google's answer → plain-English summary
-├── requirements.txt    Flask
-├── static/
+├── backend/
+│   ├── app.py          Flask server: serves frontend/, GET /api/report calls Google and returns the summary
+│   ├── report.py       Pure logic: Google's answer → plain-English summary
+│   ├── requirements.txt  Flask
+│   └── test/
+│       └── test_report.py  unittest tests for report.py
+├── frontend/
 │   ├── index.html      Page markup: hero/test form, report, batch, how it works, FAQ
 │   ├── style.css       All styling and animations
 │   └── app.js          Browser logic: calls /api/report, waiting state, report rendering, batch queue
-├── test/
-│   └── test_report.py  unittest tests for report.py
+├── .env                GOOGLE_API_KEY (optional, git-ignored)
 ├── README.txt          Setup guide for non-technical users
 └── .taste-skill/       Design direction and screenshots from the design inspection
 ```
@@ -93,7 +95,7 @@ The key stays on the server and never reaches the browser.
 
 ```mermaid
 flowchart LR
-    Browser[static/app.js] -- "GET /api/report?url&device" --> App[app.py]
+    Browser[frontend/app.js] -- "GET /api/report?url&device" --> App[app.py]
     App -- normalize_url --> Report[report.py]
     App -- "runPagespeed + key" --> PSI[Google PageSpeed v5]
     App -- summarize --> Report
@@ -116,7 +118,7 @@ Returns the summary JSON `{ url, device, fetchTime, score, rating, subscores, me
 
 Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and Lighthouse 12 `*-insight` IDs). To support a new check, add a line to the map.
 
-`static/app.js` keeps small display helpers (`formatMs`, `formatBytes`, `rateScore`, `verdict`) for rendering.
+`frontend/app.js` keeps small display helpers (`formatMs`, `formatBytes`, `rateScore`, `verdict`) for rendering.
 
 ---
 
@@ -125,25 +127,25 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 - The page puts everything from Google on the page with `textContent`, never as HTML.
 - Screenshot data is kept only if it is a base64 `data:image/jpeg|png|webp` URI. Other values, such as `javascript:` URLs, are dropped.
 - Lighthouse's markdown links are removed from check descriptions.
-- The API key lives only in the server's environment. The server serves only files in `static/`.
+- The API key lives only in the server's environment. The server serves only files in `frontend/`.
 
 ---
 
 ## Tests
 
 ```sh
-python3 -m unittest discover test
+python3 -m unittest discover backend/test
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. Current status: **9/9 passing**. `static/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. Current status: **9/9 passing**. `frontend/app.js` has no automated tests.
 
 ---
 
 ## Customising
 
-- **Name:** replace "Snappy" in `static/index.html`.
-- **Colours and layout:** `static/style.css`.
-- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `static/app.js`. Google timeout: `TIMEOUT_S` in `app.py`.
+- **Name:** replace "Snappy" in `frontend/index.html`.
+- **Colours and layout:** `frontend/style.css`.
+- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `frontend/app.js`. Google timeout: `TIMEOUT_S` in `app.py`.
 - **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES` and `PLAIN_TIPS` in `report.py`.
 
 ---

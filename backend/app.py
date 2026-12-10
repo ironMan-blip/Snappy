@@ -40,10 +40,11 @@ def load_env(path):
             os.environ.setdefault(k, v)
 
 
-load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+load_env(os.path.join(ROOT, '.env'))
 GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '').strip()
 
-app = Flask(__name__, static_folder='static', static_url_path='')
+app = Flask(__name__, static_folder=os.path.join(ROOT, 'frontend'), static_url_path='')
 # shortcut: unbounded in-memory cache, lost on restart; add a size limit/TTL if the server runs for long.
 cache = {}  # "device|url" -> summary, so switching back is instant
 _key_locks = {}  # "device|url" -> lock, so a second request for a running test waits for it
