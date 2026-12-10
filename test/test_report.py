@@ -96,6 +96,25 @@ class ReportTest(unittest.TestCase):
         self.assertEqual([q['url'] for q in s['requests']], ['https://example.com/', 'https://example.com/b.js'])
         self.assertEqual([t['name'] for t in s['thirdParties']], ['Old shape', 'Google Analytics'])
 
+    def test_lighthouse_13_insights(self):
+        # Lighthouse 13 dropped largest-contentful-paint-element and third-party-summary.
+        psi = {'lighthouseResult': {
+            'categories': {'performance': {'score': 0.4}},
+            'audits': {
+                'lcp-breakdown-insight': {'details': {'type': 'list', 'items': [
+                    {'type': 'table', 'items': [{'label': 'Time to first byte', 'duration': 13}]},
+                    {'type': 'node', 'nodeLabel': 'Hero', 'snippet': '<img src="h.jpg">'},
+                ]}},
+                'third-parties-insight': {'details': {'type': 'table', 'items': [
+                    {'entity': 'Small', 'transferSize': 10, 'mainThreadTime': 5},
+                    {'entity': 'Ads', 'transferSize': 900, 'mainThreadTime': 97.5},
+                ]}},
+            },
+        }}
+        s = r.summarize(psi)
+        self.assertEqual(s['lcpNodes'], [{'label': 'Hero', 'snippet': '<img src="h.jpg">'}])
+        self.assertEqual(s['thirdParties'][0], {'name': 'Ads', 'bytes': 900, 'blocking': 97.5})
+
     def test_rejects_broken_answer(self):
         with self.assertRaisesRegex(ValueError, 'Unexpected answer'):
             r.summarize({})

@@ -164,14 +164,15 @@ def collect_nodes(details, out=None):
         out = []
     if not isinstance(details, dict):
         return out
-    node = details.get('node')
+    # Lighthouse 13 insights list the element itself as an item of type 'node'.
+    node = details if details.get('type') == 'node' else details.get('node')
     if isinstance(node, dict) and (node.get('snippet') or node.get('nodeLabel')):
         out.append({'label': node.get('nodeLabel') or '', 'snippet': node.get('snippet') or ''})
     for value in details.values():
         if isinstance(value, list):
             for v in value:
                 collect_nodes(v, out)
-        elif isinstance(value, dict) and value is not node:
+        elif isinstance(value, dict) and value is not node and node is not details:
             collect_nodes(value, out)
     return out
 
@@ -281,8 +282,10 @@ def summarize(psi):
         return (e or {}).get('text') or 'Unknown'
 
     third_parties = sorted(
-        ({'name': entity_name(t.get('entity')), 'bytes': t.get('transferSize') or 0, 'blocking': t.get('blockingTime') or 0}
-         for t in items('third-party-summary')),
+        # Lighthouse 13 replaced third-party-summary (blockingTime) with third-parties-insight (mainThreadTime).
+        ({'name': entity_name(t.get('entity')), 'bytes': t.get('transferSize') or 0,
+          'blocking': t.get('blockingTime') or t.get('mainThreadTime') or 0}
+         for t in items('third-party-summary') or items('third-parties-insight')),
         key=lambda t: -t['bytes'])[:10]
 
     filmstrip = [{'time': f.get('timing'), 'src': _safe_image(f.get('data'))} for f in items('screenshot-thumbnails')]
