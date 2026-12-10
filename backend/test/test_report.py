@@ -78,6 +78,7 @@ class ReportTest(unittest.TestCase):
 
     def test_jump_words(self):
         self.assertEqual([r.jump_words(0.3, x) for x in ('good', 'ok', 'poor', 'none')], ['Hardly at all', 'A little', 'A lot', '0.30'])
+        self.assertEqual(r.jump_words(None, 'none'), 'n/a')  # missing CLS is unknown, not 0.00
 
     def test_tips(self):
         tips = self.s['tips']
@@ -121,12 +122,17 @@ class ReportTest(unittest.TestCase):
     def test_rejects_broken_answer(self):
         with self.assertRaisesRegex(ValueError, 'Unexpected answer'):
             r.summarize({})
+        for junk in ([1], {'lighthouseResult': 'x'}, {'lighthouseResult': {'audits': [1], 'categories': {'performance': {}}}}):
+            with self.assertRaisesRegex(ValueError, 'Unexpected answer'):
+                r.summarize(junk)
 
     def test_normalize_url(self):
         self.assertEqual(r.normalize_url('example.com'), 'https://example.com/')
         self.assertEqual(r.normalize_url('example.com:8080/a'), 'https://example.com:8080/a')
         self.assertEqual(r.normalize_url('  http://shop.example.com/a?b=1 '), 'http://shop.example.com/a?b=1')
-        for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', 'mailto:a@b.com', None):
+        self.assertEqual(r.normalize_url('example.com.'), 'https://example.com./')
+        for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', 'mailto:a@b.com', None,
+                    '.', '.com', 'a..b', 'example.com:0'):
             self.assertIsNone(r.normalize_url(bad), bad)
 
     def test_friendly_error_and_formatting(self):

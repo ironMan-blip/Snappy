@@ -113,7 +113,8 @@ def format_ms(ms):
 
 # Layout shift is a unitless score that means nothing to owners; say it in words when it is rated.
 def jump_words(value, rating):
-    return {'good': 'Hardly at all', 'ok': 'A little', 'poor': 'A lot'}.get(rating) or f'{float(value or 0):.2f}'
+    words = {'good': 'Hardly at all', 'ok': 'A little', 'poor': 'A lot'}.get(rating)
+    return words or ('n/a' if value is None else f'{float(value):.2f}')
 
 
 def format_bytes(b):
@@ -139,8 +140,8 @@ def normalize_url(raw):
         u.port  # raises ValueError for a bad port, like "javascript:alert(1)"
     except ValueError:
         return None
-    host = u.hostname or ''
-    if u.scheme.lower() not in ('http', 'https') or '.' not in host:
+    labels = (u.hostname or '').rstrip('.').split('.')  # "example.com." is a valid name; ".com" and "a..b" are not
+    if u.scheme.lower() not in ('http', 'https') or len(labels) < 2 or not all(labels) or u.port == 0:
         return None
     netloc = u.netloc.rsplit('@', 1)
     netloc[-1] = netloc[-1].lower()
@@ -207,8 +208,9 @@ def _tip_savings(audit):
 
 
 def summarize(psi):
-    lh = (psi or {}).get('lighthouseResult')
-    if not lh or not lh.get('audits') or not lh.get('categories'):
+    lh = psi.get('lighthouseResult') if isinstance(psi, dict) else None
+    if not isinstance(lh, dict) or not isinstance(lh.get('audits'), dict) or not isinstance(lh.get('categories'), dict) \
+            or not lh['audits'] or not lh['categories']:
         raise ValueError('Unexpected answer from Google.')
     audits = lh['audits']
     cats = lh['categories']
@@ -241,7 +243,7 @@ def summarize(psi):
             rating = {'FAST': 'good', 'AVERAGE': 'ok', 'SLOW': 'poor'}.get(f.get('category'), 'none')
             field_metrics.append({
                 'name': m['name'],
-                'value': jump_words((p or 0) / 100, rating) if m['id'] == 'CUMULATIVE_LAYOUT_SHIFT_SCORE' else format_ms(p),
+                'value': jump_words(None if p is None else p / 100, rating) if m['id'] == 'CUMULATIVE_LAYOUT_SHIFT_SCORE' else format_ms(p),
                 'rating': rating,
             })
     field = {
