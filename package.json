@@ -1,6 +1,7 @@
 {
   "private": true,
   "scripts": {
+    "start": "sh start.sh",
     "build:css": "tailwindcss -i frontend/tailwind.css -o frontend/style.css --minify",
     "watch:css": "tailwindcss -i frontend/tailwind.css -o frontend/style.css --watch"
   },

@@ -54,6 +54,8 @@ The free quota is about 25,000 tests a day.
 ### 2. Install and run
 You need Python 3.9 or later.
 
+Put `GOOGLE_API_KEY=...` in `.env`, then run `./start.sh`. On first run it creates `.venv` and installs the requirements. Or do it by hand:
+
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt

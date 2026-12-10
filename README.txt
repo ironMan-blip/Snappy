@@ -16,26 +16,21 @@ Google will not run tests without a key. It is free.
   5. Copy the key it shows you (a long line of letters and numbers).
 
 
-STEP 2: INSTALL (one time)
---------------------------
-You need Python 3.9 or later (macOS: type python3 in Terminal to check).
-Open Terminal in this folder and run:
-
-     python3 -m venv .venv
-     .venv/bin/pip install -r backend/requirements.txt
-
-
-STEP 3: USE IT
---------------
+STEP 2: SAVE YOUR KEY (one time)
+--------------------------------
 Make a file named .env in this folder with one line (your key after the =):
 
      GOOGLE_API_KEY=AIzaSy...your key...
 
-Then in Terminal, in this folder, run:
 
-     .venv/bin/python backend/app.py
+STEP 3: RUN IT
+--------------
+You need Python 3.9 or later (macOS: type python3 in Terminal to check).
+Open Terminal in this folder and run:
 
-Then open http://localhost:8000 in your browser. Paste a link and click "Check speed".
+     ./start.sh
+
+The first run installs what Snappy needs (one time). Then open http://localhost:8000 in your browser. Paste a link and click "Check speed".
 A test takes 20 to 60 seconds. Press Ctrl+C in Terminal to stop Snappy.
 
 Your key stays on your computer (or server). Visitors never see it.
