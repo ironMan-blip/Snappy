@@ -130,6 +130,9 @@ def normalize_url(raw):
     if not raw or re.search(r'\s', raw):
         return None
     if not re.match(r'^https?://', raw, re.I):
+        # "mailto:a@b.com" would otherwise pass as user "mailto:a" at host b.com; "host:8080" is fine.
+        if re.match(r'^[a-z][a-z0-9+.-]*:(?!\d)', raw, re.I):
+            return None
         raw = 'https://' + raw
     try:
         u = urlsplit(raw)

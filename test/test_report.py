@@ -124,8 +124,9 @@ class ReportTest(unittest.TestCase):
 
     def test_normalize_url(self):
         self.assertEqual(r.normalize_url('example.com'), 'https://example.com/')
+        self.assertEqual(r.normalize_url('example.com:8080/a'), 'https://example.com:8080/a')
         self.assertEqual(r.normalize_url('  http://shop.example.com/a?b=1 '), 'http://shop.example.com/a?b=1')
-        for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', None):
+        for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', 'mailto:a@b.com', None):
             self.assertIsNone(r.normalize_url(bad), bad)
 
     def test_friendly_error_and_formatting(self):

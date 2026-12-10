@@ -135,7 +135,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 python3 -m unittest discover test
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. Current status: **7/7 passing**. `static/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. Current status: **9/9 passing**. `static/app.js` has no automated tests.
 
 ---
 
