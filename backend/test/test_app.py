@@ -168,7 +168,7 @@ class CacheTest(unittest.TestCase):
             got = a.parse_regions('Tokyo=https://t.example/, Bad=http://b.example, Here=http://localhost:9000,junk,'
                                   'Empty=https://, Q=https://q.example/?x, V6=https://[::1, Q2=https://q.example?,'
                                   'F=https://f.example#, P=https://p.example:abc, P2=https://p.example:99999,'
-                                  'U=https://u:p@u.example, S=https://s.example/a b')
+                                  'U=https://u:p@u.example, S=https://s.example/a b, N=https://n.example/é')
         self.assertEqual(got, {'Tokyo': 'https://t.example', 'Here': 'http://localhost:9000'})
 
     def test_worker_setup_faults_and_redirects_hide_details_and_token(self):
@@ -186,6 +186,17 @@ class CacheTest(unittest.TestCase):
                 mock.patch.object(a, 'urlopen', side_effect=a.HTTPException('IncompleteRead')), \
                 self.assertRaisesRegex(a.TestError, 'Could not reach the test computer in Tokyo'):
             a.fetch_remote('https://a.com/', 'mobile', 'Tokyo')
+
+    def test_error_body_cut_off_is_a_friendly_error_not_500(self):
+        def cut(*x):
+            raise a.HTTPException('IncompleteRead')
+        err = a.HTTPError('u', 503, 'busy', {}, mock.MagicMock())
+        err.read = cut
+        with mock.patch.dict(a.REGIONS, {'Tokyo': 'https://tokyo.example'}), mock.patch.object(a, 'urlopen', side_effect=err), \
+                self.assertRaisesRegex(a.TestError, 'Could not reach the test computer in Tokyo'):
+            a.fetch_remote('https://a.com/', 'mobile', 'Tokyo')
+        with mock.patch.object(a, 'urlopen', side_effect=err), self.assertRaises(a.TestError):
+            a.fetch_test('https://a.com/', 'mobile')
 
     def test_security_headers(self):
         res = self.client.get('/')

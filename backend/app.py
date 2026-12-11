@@ -85,8 +85,8 @@ def parse_regions(text):
         except ValueError:  # e.g. an unclosed [IPv6
             u = urlsplit('')
         # /api/lighthouse is appended to base, so a query or fragment (even an empty one) would swallow it;
-        # spaces, control characters and user:pass@ make every request fail in http.client.
-        safe = u.hostname and not any(c in base for c in '?#@ ') and base.isprintable() and \
+        # spaces, control characters, user:pass@ and a non-ASCII path make every request fail in http.client.
+        safe = u.hostname and not any(c in base for c in '?#@ ') and base.isprintable() and u.path.isascii() and \
             (u.scheme == 'https' or (u.scheme == 'http' and u.hostname in ('localhost', '127.0.0.1')))
         if not sep or not name or not safe:
             print(f'Warning: REGIONS entry {part.strip()!r} skipped; write it as Name=https://...', file=sys.stderr)
@@ -175,7 +175,7 @@ def fetch_test(url, device):
             body = json.load(err)
             error = body.get('error') if isinstance(body, dict) else None
             message = str(error.get('message') or '') if isinstance(error, dict) else ''
-        except (ValueError, OSError):
+        except (ValueError, OSError, HTTPException):  # error body cut off or garbled
             message = ''
         if err.code == 429 and not GOOGLE_API_KEY:
             raise TestError('Google needs a free key before it will run tests. Open README.txt and follow the steps.')
@@ -266,7 +266,7 @@ def fetch_remote(url, device, region):
     except HTTPError as err:
         try:
             body = json.load(err)
-        except (ValueError, OSError):
+        except (ValueError, OSError, HTTPException):  # error body cut off or garbled
             body = None
         message = body.get('error') if isinstance(body, dict) else None
         # The worker is ours and words its errors for visitors; 403 (tokens differ) and 404 (no WORKER_TOKEN there)
