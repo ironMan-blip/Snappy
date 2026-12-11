@@ -92,7 +92,7 @@ async function runTest(url, device, region = '') {
 $('test-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const form = new FormData(e.target);
-  runTest($('url').value.trim(), form.get('device'), form.get('region'));
+  runTest($('url').value, form.get('device'), form.get('region')); // the server trims and checks the link
 });
 
 $('test-another').addEventListener('click', () => {
@@ -155,7 +155,7 @@ function showReport(s) {
     const li = el('li', 'w-[110px] flex-none snap-start text-sm text-muted');
     const img = el('img', 'mb-1.5 h-auto w-[110px] rounded-sm bg-surface');
     img.src = f.src;
-    img.alt = `Screen at ${f.label}`;
+    img.alt = f.alt;
     li.append(img, el('span', null, f.label));
     return li;
   }));
@@ -258,11 +258,11 @@ function showBatch(b, device, region) {
     const tr = el('tr');
     tr.append(el('td', 'max-w-80 wrap-anywhere', r.input));
     if (r.pending) {
-      tr.append(el('td', null, '…'), el('td'), el('td'), el('td'), el('td'));
+      tr.append(el('td', null, r.label), el('td'), el('td'), el('td'), el('td'));
     } else if (r.error) {
       const msg = el('td', null, r.error);
       msg.colSpan = 4;
-      tr.append(el('td', null, 'Could not test'), msg);
+      tr.append(el('td', null, r.label), msg);
     } else {
       const score = el('td');
       score.append(num(r.rating, r.scoreLabel));
@@ -304,8 +304,8 @@ $('batch-form').addEventListener('submit', async (e) => {
       buf = lines.pop();
       lines.forEach((line) => { last = JSON.parse(line); showBatch(last, device, region); });
     }
-    // The server always finishes every row; rows still waiting mean the connection was cut.
-    if (!last || last.rows.some((r) => r.pending)) throw new Error(OFFLINE);
+    // The server always sends a finished table; without one the connection was cut.
+    if (!last?.finished) throw new Error(OFFLINE);
   } catch (err) {
     status.textContent = err.message;
     status.dataset.error = '';

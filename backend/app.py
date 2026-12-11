@@ -240,17 +240,18 @@ def batch():
             except TestError as err:
                 # Busy is the only answer that waiting can change; retry outside the link's lock.
                 if str(err) != BUSY or time.monotonic() > deadline or gone.wait(BATCH_RETRY_S):
-                    return {'input': link, 'error': str(err)}
+                    return {'input': link, 'label': 'Could not test', 'error': str(err)}
             except Exception:  # one broken row must not end the stream and leave the rest pending
                 app.logger.exception('batch row failed: %s', link)
-                return {'input': link, 'error': 'Something went wrong while testing. Please try again.'}
+                return {'input': link, 'label': 'Could not test', 'error': 'Something went wrong while testing. Please try again.'}
 
     def state(rows, done):
         note = f' · {skipped} lines skipped (repeats or over {BATCH_LIMIT})' if skipped else ''
-        return json.dumps({'status': f'{done} of {len(rows)} tested{note}', 'rows': rows}) + '\n'
+        # finished lets the page tell a complete table from a cut connection without reading rows.
+        return json.dumps({'status': f'{done} of {len(rows)} tested{note}', 'finished': done == len(rows), 'rows': rows}) + '\n'
 
     def stream():
-        rows = [{'input': link, 'pending': True} for link in links]
+        rows = [{'input': link, 'pending': True, 'label': '…'} for link in links]
         pool = ThreadPoolExecutor(BATCH_PARALLEL)
         try:
             futures = {pool.submit(run, link): i for i, link in enumerate(links)}

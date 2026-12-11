@@ -147,9 +147,11 @@ class CacheTest(unittest.TestCase):
             res = self.client.post('/api/batch', json={'urls': 'fast.com\nnot-a-link\nfast.com slow.com extra.com', 'device': 'mobile'})
             events = [json.loads(line) for line in res.get_data(as_text=True).splitlines()]
         self.assertEqual(len(events), 4)  # start + one per finished test
-        self.assertTrue(all(r['pending'] for r in events[0]['rows']))
+        self.assertTrue(all(r['pending'] and r['label'] == '…' for r in events[0]['rows']))
+        self.assertEqual([e['finished'] for e in events], [False, False, False, True])
         last = events[-1]
         self.assertEqual(last['status'], '3 of 3 tested · 2 lines skipped (repeats or over 3)')
+        self.assertEqual(last['rows'][2]['label'], 'Could not test')
         self.assertEqual([(r['input'], r.get('score')) for r in last['rows']], [('slow.com', 20), ('fast.com', 95), ('not-a-link', None)])
         self.assertIn('does not look like a website link', last['rows'][2]['error'])
 

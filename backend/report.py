@@ -371,6 +371,8 @@ def summarize(psi, device=None, region=None):
 
     filmstrip = [{'time': f.get('timing'), 'label': format_ms(f.get('timing')), 'src': _safe_image(f.get('data'))}
                  for f in items('screenshot-thumbnails')]
+    for f in filmstrip:
+        f['alt'] = f"Screen at {f['label']}"
 
     lcp_nodes = _first_nodes(audits, ['largest-contentful-paint-element', 'lcp-breakdown-insight', 'lcp-discovery-insight'], 1)
     shift_nodes = _first_nodes(audits, ['layout-shifts', 'layout-shift-elements', 'cls-culprits-insight'], 5)

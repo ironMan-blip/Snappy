@@ -84,7 +84,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(s['otherDevices'], [{'device': 'desktop', 'label': 'A computer'}, {'device': 'tablet', 'label': 'A tablet'},
                                              {'device': 'small-phone', 'label': 'A small phone'}])
         self.assertEqual(s['metrics'][0]['ratingWords'], 'slow')
-        self.assertEqual(s['filmstrip'][0]['label'], '300 ms')
+        self.assertEqual((s['filmstrip'][0]['label'], s['filmstrip'][0]['alt']), ('300 ms', 'Screen at 300 ms'))
         self.assertEqual([t['impact'] for t in s['tips']], ['Could save about 1.8 s', 'Could save about 300 ms', ''])
         self.assertEqual(s['tips'][0]['technical'], 'Render blocking. Fix it. Learn more')
         self.assertEqual([(w['percent'], w['detail']) for w in s['weight']], [(100, '2 KB · 3 files'), (50, '1 KB · 2 files')])
