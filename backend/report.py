@@ -171,7 +171,9 @@ def normalize_url(raw):
     url = f"{u.scheme.lower()}://{host}{f':{u.port}' if u.port else ''}{u.path or '/'}"
     if u.query:
         url += '?' + u.query
-    if u.fragment:
+    # "#/pricing" or "#!/pricing" is a page in hash-routed apps; "#top" only scrolls, so keeping it would test
+    # and cache the same page again.
+    if u.fragment[:1] in ('/', '!'):
         url += '#' + u.fragment
     return url
 

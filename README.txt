@@ -55,6 +55,6 @@ WHAT IS IN THIS FOLDER
   backend/       the server: app.py serves the page, runners.py runs the tests,
                  report.py turns Google's answer into plain English
   frontend/      the page (index.html, style.css, app.js)
-  backend/test/  a self-check for developers (python3 -m unittest discover backend/test)
+  backend/test/  a self-check for developers (.venv/bin/python -m unittest discover backend/test)
 
 To rename the site, replace the word "Snappy" in frontend/index.html.

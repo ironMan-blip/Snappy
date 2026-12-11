@@ -14,17 +14,22 @@ from flask import Flask, Response, jsonify, request
 
 from config import REGIONS, ROOT, WORKER_TOKEN
 from report import batch_row, normalize_url, summarize
-from runners import DEVICES, LOCAL_DEVICES, TestError, fetch_remote, fetch_test, run_lighthouse
+from runners import BUSY, DEVICES, LOCAL_DEVICES, TestError, fetch_remote, fetch_test, run_lighthouse
 
 BATCH_LIMIT = 50
 BATCH_PARALLEL = 3
+BATCH_WAIT_S = 300  # how long a batch link keeps retrying while Snappy is busy, before its row says so
+BATCH_RETRY_S = 5
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'frontend'), static_url_path='')
 app.config['MAX_CONTENT_LENGTH'] = 256 * 1024  # a batch is at most 50 links; refuse huge bodies
 CACHE_MAX = 500  # reports kept; the oldest goes first
 CACHE_TTL_S = 3600  # after this a site is tested again, so fixes show up
 cache = {}  # "device|url" -> (time, summary), oldest first, so switching back is instant
-_key_locks = {}  # "device|url" -> [lock, requests using it], so a second request for a running test waits for it
+# "device|url" -> [lock, requests using it, (message, status) of a failed test], so a second request for a
+# running test waits for it and shares its answer, even a failure: running a second test after waiting for the
+# first could take twice the page's time limit.
+_key_locks = {}
 _guard = threading.Lock()  # guards cache, _key_locks and _recent
 MAX_RUNNING = 8  # Google tests at once across all visitors; a batch uses 3
 _running = threading.BoundedSemaphore(MAX_RUNNING)
@@ -125,27 +130,34 @@ def get_report(raw_url, device, ip, region=''):
     if summary is not None:
         return summary
     with _guard:
-        entry = _key_locks.setdefault(key, [threading.Lock(), 0])
+        entry = _key_locks.setdefault(key, [threading.Lock(), 0, None])
         if entry[1] > MAX_WAITERS:
-            raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
+            raise TestError(BUSY, 503)
         entry[1] += 1
     try:
         with entry[0]:
             summary = cached(key)
             if summary is None:
-                if not allow(ip):
-                    raise TestError('You have run a lot of tests in the last hour. Please try again later.', 429)
+                if entry[2]:
+                    raise TestError(*entry[2])
                 if not _running.acquire(blocking=False):
-                    raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
+                    raise TestError(BUSY, 503)
                 try:
-                    if region:
-                        answer = fetch_remote(url, device, region)
-                    else:
-                        answer = (run_lighthouse if device in LOCAL_DEVICES else fetch_test)(url, device)
-                    summary = summarize(answer, device, region)
-                except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
-                    # The answer had an odd shape; Python's own message means nothing to visitors.
-                    raise TestError('The test gave an unexpected answer.')
+                    if not allow(ip):  # counted only once a slot is free, so busy answers cost the visitor nothing
+                        raise TestError('You have run a lot of tests in the last hour. Please try again later.', 429)
+                    try:
+                        if region:
+                            answer = fetch_remote(url, device, region)
+                        else:
+                            answer = (run_lighthouse if device in LOCAL_DEVICES else fetch_test)(url, device)
+                        summary = summarize(answer, device, region)
+                    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                        # The answer had an odd shape; Python's own message means nothing to visitors.
+                        entry[2] = ('The test gave an unexpected answer.', 502)
+                        raise TestError(*entry[2])
+                    except TestError as err:
+                        entry[2] = (str(err), err.status)
+                        raise
                 finally:
                     _running.release()
                 store(key, summary)
@@ -192,12 +204,20 @@ def batch():
         return jsonify(error='Paste at least one website link, like yourwebsite.com'), 400
     skipped = len(lines) - len(links)
     ip = request.remote_addr
+    gone = threading.Event()  # set when the visitor leaves, so waiting rows stop
 
     def run(link):
-        try:
-            return {'input': link, **batch_row(get_report(link, device, ip, region))}
-        except TestError as err:
-            return {'input': link, 'error': str(err)}
+        deadline = time.monotonic() + BATCH_WAIT_S
+        while True:
+            try:
+                return {'input': link, **batch_row(get_report(link, device, ip, region))}
+            except TestError as err:
+                # Busy is the only answer that waiting can change; retry outside the link's lock.
+                if str(err) != BUSY or time.monotonic() > deadline or gone.wait(BATCH_RETRY_S):
+                    return {'input': link, 'error': str(err)}
+            except Exception:  # one broken row must not end the stream and leave the rest pending
+                app.logger.exception('batch row failed: %s', link)
+                return {'input': link, 'error': 'Something went wrong while testing. Please try again.'}
 
     def state(rows, done):
         note = f' · {skipped} lines skipped (repeats or over {BATCH_LIMIT})' if skipped else ''
@@ -215,6 +235,7 @@ def batch():
                     rows.sort(key=_batch_rank)
                 yield state(rows, done)
         finally:
+            gone.set()
             pool.shutdown(wait=False, cancel_futures=True)  # visitor left: skip the tests not started yet
 
     return Response(stream(), mimetype='application/x-ndjson')

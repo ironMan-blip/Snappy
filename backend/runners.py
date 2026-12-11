@@ -89,6 +89,7 @@ def fetch_test(url, device):
 NOT_OPENED = 'We could not open that website. Check the link is right and that the site is online.'
 NO_LIGHTHOUSE = 'This test needs Lighthouse on the test server. Open README.txt and follow the steps.'
 TOO_LONG = 'The test took too long. Very slow sites sometimes do this. Please try again.'
+BUSY = 'Snappy is busy running other tests. Please try again in a minute.'
 
 
 def check_public(url):
@@ -109,7 +110,7 @@ def run_lighthouse(url, device):
     if not os.path.exists(LIGHTHOUSE):
         raise TestError(NO_LIGHTHOUSE, 503)
     if not _local_running.acquire(timeout=TIMEOUT_S / 2):
-        raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
+        raise TestError(BUSY, 503)
     try:
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, 'report.json')  # a file, not stdout: Lighthouse can exit before a pipe is flushed

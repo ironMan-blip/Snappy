@@ -294,13 +294,16 @@ $('batch-form').addEventListener('submit', async (e) => {
     $('batch-results').hidden = false;
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';
+    let last = null;
     for (;;) {
       const { value, done } = await reader.read().catch(() => { throw new Error(OFFLINE); });
       if (done) break;
       const lines = (buf + value).split('\n');
       buf = lines.pop();
-      lines.forEach((line) => showBatch(JSON.parse(line), device, region));
+      lines.forEach((line) => { last = JSON.parse(line); showBatch(last, device, region); });
     }
+    // The server always finishes every row; rows still waiting mean the connection was cut.
+    if (!last || last.rows.some((r) => r.pending)) throw new Error(OFFLINE);
   } catch (err) {
     status.textContent = err.message;
     status.dataset.error = '';

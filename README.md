@@ -167,7 +167,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 .venv/bin/python -m unittest discover backend/test   # needs Flask, so use the venv
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits, the batch stream, region tests and the worker token; `test_egress.py` covers the public-only proxy. Current status: **39/39 passing**. `frontend/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits, the batch stream, region tests and the worker token; `test_egress.py` covers the public-only proxy. Current status: **43/43 passing**. `frontend/app.js` has no automated tests.
 
 ---
 
@@ -175,7 +175,7 @@ The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatter
 
 - **Name:** replace "Snappy" in `frontend/index.html`.
 - **Colours and layout:** Tailwind utility classes in `frontend/index.html` and `frontend/app.js`; tokens in `frontend/tailwind.css`. Rebuild with `npm install && npm run build:css` (or `npm run watch:css` while editing).
-- **Batch, cache and visitor limits:** `BATCH_LIMIT`, `BATCH_PARALLEL`, `CACHE_MAX`, `CACHE_TTL_S`, `IP_LIMIT`, `MAX_RUNNING` in `app.py`. Test timeout: `TIMEOUT_S` in `runners.py`.
+- **Batch, cache and visitor limits:** `BATCH_LIMIT`, `BATCH_PARALLEL`, `BATCH_WAIT_S`, `CACHE_MAX`, `CACHE_TTL_S`, `IP_LIMIT`, `MAX_RUNNING` in `app.py`. Test timeout: `TIMEOUT_S` in `runners.py`.
 - **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES`, `PLAIN_TIPS`, `VERDICTS` and the other text in `summarize` in `report.py`.
 
 ---

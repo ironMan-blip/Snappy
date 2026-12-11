@@ -1,4 +1,4 @@
-# Run with: python3 -m unittest discover test
+# Run with: .venv/bin/python -m unittest discover backend/test   (needs Flask, so use the venv)
 import json
 import os
 import sys
@@ -89,6 +89,41 @@ class CacheTest(unittest.TestCase):
             a._running.release()
             with mock.patch.object(a, 'fetch_test', return_value=PSI):
                 self.assertEqual(self.get().status_code, 200)
+
+    def test_busy_does_not_count_against_visitor_limit(self):
+        with mock.patch.object(a, '_running', threading.BoundedSemaphore(1)), mock.patch.object(a, 'IP_LIMIT', 1):
+            a._running.acquire()
+            self.assertEqual(self.get('a.com').status_code, 503)
+            a._running.release()
+            with mock.patch.object(a, 'fetch_test', return_value=PSI):
+                self.assertEqual(self.get('a.com').status_code, 200)
+
+    def test_waiters_share_a_failure_instead_of_testing_again(self):
+        def slow_fail(url, device):
+            time.sleep(0.1)
+            raise a.TestError('nope', 504)
+        codes = []
+        with mock.patch.object(a, 'fetch_test', side_effect=slow_fail) as f:
+            threads = [threading.Thread(target=lambda: codes.append(self.get().status_code)) for _ in range(3)]
+            [t.start() for t in threads]
+            [t.join() for t in threads]
+        self.assertEqual((f.call_count, codes), (1, [504, 504, 504]))
+        self.assertEqual(a._key_locks, {})
+        with mock.patch.object(a, 'fetch_test', return_value=PSI):
+            self.assertEqual(self.get().status_code, 200)  # a later request tests again
+
+    def test_batch_row_waits_while_busy(self):
+        answers = [a.TestError(a.BUSY, 503), PSI]
+        with mock.patch.object(a, 'fetch_test', side_effect=answers), mock.patch.object(a, 'BATCH_RETRY_S', 0.01):
+            res = self.client.post('/api/batch', json={'urls': 'a.com'})
+            last = json.loads(res.get_data(as_text=True).splitlines()[-1])
+        self.assertEqual(last['rows'][0]['score'], 50)
+
+    def test_batch_row_crash_becomes_error_row(self):
+        with mock.patch.object(a, 'fetch_test', return_value=PSI), mock.patch.object(a, 'batch_row', side_effect=RuntimeError):
+            res = self.client.post('/api/batch', json={'urls': 'a.com'})
+            last = json.loads(res.get_data(as_text=True).splitlines()[-1])
+        self.assertIn('Something went wrong', last['rows'][0]['error'])
 
     def test_odd_google_answer_is_502_without_python_detail(self):
         bad = {'lighthouseResult': {'categories': {'performance': {'score': 'x'}}, 'audits': {'x': {}}}}
