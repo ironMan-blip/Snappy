@@ -84,7 +84,7 @@ Google always tests from its own computers, so to test from another place you ru
 1. On each remote server (e.g. a small cloud VM in Tokyo): install Snappy with `npm install` and Google Chrome, set `WORKER_TOKEN=<a long random secret>`, and serve it over **https**. The `GOOGLE_API_KEY` is not needed there.
 2. On the main server: set the same `WORKER_TOKEN` and `REGIONS="Tokyo=https://tokyo.example.com,Frankfurt=https://fra.example.com"`.
 
-The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER_TOKEN>` to the worker, then summarizes the answer itself. Entries that are not `https://` (except `http://localhost`, `http://127.0.0.1` and `http://[::1]`) are skipped, because the token travels with each test; so are malformed links and a name used twice (the first one is kept). Each worker runs at most 2 tests at once (`LOCAL_MAX`). Firewall workers from private networks, as for tablet tests.
+The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER_TOKEN>` to the worker, then summarizes the answer itself. Entries that are not `https://` (except `http://localhost`, `http://127.0.0.1` and `http://[::1]`) are skipped, because the token travels with each test; so are malformed links and a name used twice (the first one is kept). Each worker runs at most 2 tests at once (`LOCAL_MAX` in `runners.py`). Firewall workers from private networks, as for tablet tests.
 
 ---
 
@@ -93,19 +93,20 @@ The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER
 ```
 .
 ├── backend/
-│   ├── app.py          Flask server: serves frontend/, GET /api/report, POST /api/batch, GET /api/regions, POST /api/lighthouse (worker)
+│   ├── app.py          Flask server: routes, report cache, per-visitor limits, batch stream
+│   ├── runners.py      Runs one test: Google's API, local Lighthouse, or a region worker
+│   ├── egress.py       Public-only proxy for the local Chrome (blocks private addresses)
+│   ├── config.py       Settings from the environment and .env (key, token, regions)
 │   ├── report.py       Pure logic: Google's answer → plain-English summary
 │   ├── requirements.txt  Flask
-│   └── test/
-│       └── test_report.py  unittest tests for report.py
+│   └── test/           unittest tests: test_app.py, test_egress.py, test_report.py
 ├── frontend/
 │   ├── index.html      Page markup: hero/test form, report, batch, how it works, FAQ
-│   ├── tailwind.css    Tailwind CSS v4 source: colour, type and motion tokens
+│   ├── tailwind.css    Tailwind CSS v4 source: tokens, plus named components (@utility) for repeated class sets
 │   ├── style.css       Built from tailwind.css (do not edit; run npm run build:css)
 │   └── app.js          View only: calls the API and renders the fields it gets back
 ├── .env                GOOGLE_API_KEY (optional, git-ignored)
-├── README.txt          Setup guide for non-technical users
-└── .taste-skill/       Design direction and screenshots from the design inspection
+└── README.txt          Setup guide for non-technical users
 ```
 
 ### Flow
@@ -163,7 +164,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 python3 -m unittest discover backend/test
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. `test_app.py` also covers region tests and the worker token. Current status: **39/39 passing**. `frontend/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits, the batch stream, region tests and the worker token; `test_egress.py` covers the public-only proxy. Current status: **39/39 passing**. `frontend/app.js` has no automated tests.
 
 ---
 
@@ -171,7 +172,7 @@ The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatter
 
 - **Name:** replace "Snappy" in `frontend/index.html`.
 - **Colours and layout:** Tailwind utility classes in `frontend/index.html` and `frontend/app.js`; tokens in `frontend/tailwind.css`. Rebuild with `npm install && npm run build:css` (or `npm run watch:css` while editing).
-- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `app.py`. Google timeout: `TIMEOUT_S` in `app.py`.
+- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `app.py`. Test timeout: `TIMEOUT_S` in `runners.py`.
 - **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES`, `PLAIN_TIPS`, `VERDICTS` and the other text in `summarize` in `report.py`.
 
 ---

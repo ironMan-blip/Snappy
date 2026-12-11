@@ -20,7 +20,6 @@ const $ = (id) => document.getElementById(id);
 const FILL = { good: 'bg-good', ok: 'bg-ok', poor: 'bg-poor' };
 const STROKE = { good: 'stroke-good', ok: 'stroke-ok', poor: 'stroke-poor' };
 const FILE_COLOR = { document: 'bg-accent', script: 'bg-ok', stylesheet: 'bg-css', image: 'bg-good', font: 'bg-font' };
-const NOTE = 'mt-2 max-w-[46ch] text-body text-muted';
 const NUM = 'inline-grid h-7 min-w-10 place-items-center rounded-sm font-medium text-bg tabular-nums';
 const SWITCH = 'min-h-13 cursor-pointer bg-surface-2 px-7 font-medium text-ink transition duration-140 ease-out-expo active:scale-97 enabled:hover:bg-quiet-hover disabled:cursor-progress disabled:opacity-55';
 const num = (rating, text) => el('span', `${NUM} ${FILL[rating] || 'bg-muted'}`, text);
@@ -166,7 +165,7 @@ function showReport(s) {
 
   $('tips').replaceChildren(...(s.tipsNote ? [el('li', 'rounded-md bg-surface px-7 py-6', s.tipsNote)] : s.tips.map(tipItem)));
 
-  $('culprits').replaceChildren(...(s.culpritsNote ? [el('p', NOTE, s.culpritsNote)] : s.culprits.map(culpritGroup)));
+  $('culprits').replaceChildren(...(s.culpritsNote ? [el('p', 'note', s.culpritsNote)] : s.culprits.map(culpritGroup)));
 
   $('weight-note').textContent = s.weightNote;
   $('weight').replaceChildren(...s.weight.map((w) => {
@@ -211,7 +210,7 @@ function tipItem(t) {
 
 function culpritGroup({ title, help, nodes }) {
   const div = el('div');
-  div.append(el('h4', 'text-body font-medium', title), el('p', `${NOTE} mb-3.5`, help));
+  div.append(el('h4', 'text-body font-medium', title), el('p', 'note mb-3.5', help));
   nodes.forEach((n) => {
     const box = el('div', 'mt-1.5 rounded-md bg-surface px-5 py-4');
     box.setAttribute('data-ui', '');
@@ -230,7 +229,7 @@ function renderWaterfall({ requests, timelineEnd, timelineNote }) {
   const wrap = $('waterfall');
   wrap.replaceChildren();
   if (timelineNote) {
-    wrap.append(el('p', NOTE, timelineNote));
+    wrap.append(el('p', 'note', timelineNote));
     return;
   }
   requests.forEach((r) => {

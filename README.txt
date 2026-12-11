@@ -52,7 +52,7 @@ Free limit: about 25,000 tests a day, far more than you need.
 
 WHAT IS IN THIS FOLDER
 ----------------------
-  backend/       the server: app.py runs the tests through Google,
+  backend/       the server: app.py serves the page, runners.py runs the tests,
                  report.py turns Google's answer into plain English
   frontend/      the page (index.html, style.css, app.js)
   backend/test/  a self-check for developers (python3 -m unittest discover backend/test)

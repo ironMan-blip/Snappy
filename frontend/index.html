@@ -14,10 +14,10 @@
   <header class="sticky top-0 z-20 flex items-center justify-between gap-6 border-t-4 border-b border-t-accent border-b-line/60 bg-bg/85 px-gutter py-4 backdrop-blur-md">
     <a class="text-[1.375rem] font-medium tracking-[-0.02em] text-ink" href="#top"><span aria-hidden="true" class="mr-2 inline-block size-2.5 rounded-full bg-accent align-middle"></span>Snappy</a>
     <nav aria-label="Main" class="flex gap-4.5 text-[15px] desk:gap-7">
-      <a class="underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current" href="#test">Test a page</a>
-      <a class="underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current" href="#batch">Test many</a>
-      <a class="hidden underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current desk:inline" href="#how">How it works</a>
-      <a class="hidden underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current desk:inline" href="#faq">Questions</a>
+      <a class="nav-link" href="#test">Test a page</a>
+      <a class="nav-link" href="#batch">Test many</a>
+      <a class="hidden nav-link desk:inline" href="#how">How it works</a>
+      <a class="hidden nav-link desk:inline" href="#faq">Questions</a>
     </nav>
   </header>
 
@@ -32,16 +32,16 @@
           <label for="url" class="mb-2.5 block font-medium">Your website link</label>
           <div class="flex flex-col gap-2.5 desk:flex-row">
             <input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="yourwebsite.com" required class="min-h-13 min-w-0 flex-1 rounded-sm border border-line bg-bg px-4 text-[1.0625rem] transition-colors duration-140 placeholder:text-muted/70 focus:border-accent">
-            <button class="min-h-13 cursor-pointer rounded-sm bg-accent px-7 font-medium text-bg transition duration-140 ease-out-expo active:scale-97 enabled:hover:bg-accent-hover disabled:cursor-progress disabled:opacity-55" type="submit" id="test-button">Check speed</button>
+            <button class="btn" type="submit" id="test-button">Check speed</button>
           </div>
           <p class="mt-2 text-muted">Just the name is fine, like mybakery.com. No need for https:// or www.</p>
           <fieldset class="mt-6">
             <legend class="mb-2.5 font-medium">Test it on</legend>
             <div class="grid grid-cols-2 gap-2 desk:grid-cols-4">
-              <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-line px-3 text-center transition-colors duration-140 hover:bg-surface-2 has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="device" value="mobile" checked class="sr-only">Phone</label>
-              <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-line px-3 text-center transition-colors duration-140 hover:bg-surface-2 has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="device" value="desktop" class="sr-only">Computer</label>
-              <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-line px-3 text-center transition-colors duration-140 hover:bg-surface-2 has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="device" value="tablet" class="sr-only">Tablet</label>
-              <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-line px-3 text-center transition-colors duration-140 hover:bg-surface-2 has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="device" value="small-phone" class="sr-only">Small phone</label>
+              <label class="choice"><input type="radio" name="device" value="mobile" checked class="sr-only">Phone</label>
+              <label class="choice"><input type="radio" name="device" value="desktop" class="sr-only">Computer</label>
+              <label class="choice"><input type="radio" name="device" value="tablet" class="sr-only">Tablet</label>
+              <label class="choice"><input type="radio" name="device" value="small-phone" class="sr-only">Small phone</label>
             </div>
           </fieldset>
           <p class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2" id="region-pick" hidden>
@@ -78,67 +78,67 @@
         </figure>
       </div>
 
-      <div class="mt-[clamp(80px,9vw,140px)] motion-safe:animate-rise-block">
-        <h3 class="text-lead leading-[1.2] font-medium tracking-head">What to fix first</h3>
-        <p class="mt-2 max-w-[46ch] text-body text-muted">Biggest wins at the top. Send this list to whoever builds your site.</p>
+      <div class="mt-part motion-safe:animate-rise-block">
+        <h3 class="heading">What to fix first</h3>
+        <p class="note">Biggest wins at the top. Send this list to whoever builds your site.</p>
         <ol class="mt-7 grid gap-1.5" id="tips"></ol>
       </div>
 
-      <div class="mt-[clamp(80px,9vw,140px)] grid grid-cols-1 items-start gap-10 motion-safe:animate-rise-block desk:grid-cols-[5fr_7fr]">
+      <div class="mt-part split">
         <div>
-          <h3 class="text-lead leading-[1.2] font-medium tracking-head">The key numbers</h3>
-          <p class="mt-2 max-w-[46ch] text-body text-muted">Measured in our test just now. Green is good, yellow needs work, red is slow.</p>
+          <h3 class="heading">The key numbers</h3>
+          <p class="note">Measured in our test just now. Green is good, yellow needs work, red is slow.</p>
         </div>
         <ul class="grid gap-1.5" id="metrics" data-ui></ul>
       </div>
 
-      <div class="mt-[clamp(80px,9vw,140px)] grid grid-cols-1 items-start gap-10 motion-safe:animate-rise-block desk:grid-cols-[5fr_7fr]">
+      <div class="mt-part split">
         <div>
-          <h3 class="text-lead leading-[1.2] font-medium tracking-head">What real visitors see</h3>
-          <p class="mt-2 max-w-[46ch] text-body text-muted" id="field-note"></p>
+          <h3 class="heading">What real visitors see</h3>
+          <p class="note" id="field-note"></p>
         </div>
         <ul class="grid gap-1.5" id="field" data-ui></ul>
       </div>
 
-      <div class="mt-[clamp(80px,9vw,140px)] motion-safe:animate-rise-block">
-        <h3 class="text-lead leading-[1.2] font-medium tracking-head">How your page loaded</h3>
-        <p class="mt-2 max-w-[46ch] text-body text-muted">Snapshots of the screen while it loads. Blank frames are time your visitors wait.</p>
+      <div class="mt-part motion-safe:animate-rise-block">
+        <h3 class="heading">How your page loaded</h3>
+        <p class="note">Snapshots of the screen while it loads. Blank frames are time your visitors wait.</p>
         <ol class="mt-7 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2" id="filmstrip" data-ui></ol>
       </div>
 
       <!-- Developer detail: closed by default so owners see only the plain answer. -->
-      <details class="group/dev mt-[clamp(80px,9vw,140px)] motion-safe:animate-rise-block">
+      <details class="group/dev mt-part motion-safe:animate-rise-block">
         <summary class="relative cursor-pointer list-none rounded-md bg-surface py-6 pr-18 pl-7 transition-colors duration-180 group-not-open/dev:hover:bg-surface-2 [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-7 before:-mt-[1.5px] before:h-[3px] before:w-4.5 before:bg-current after:absolute after:top-1/2 after:right-7 after:-mt-[1.5px] after:h-[3px] after:w-4.5 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/dev:after:rotate-0">
           <span class="block text-lead font-medium tracking-head">More detail for your web developer</span>
           <span class="mt-1.5 block max-w-[46ch] text-[15px] text-muted">Which parts of the page, which files and which outside services cause the numbers above. You can skip this.</span>
         </summary>
 
-      <div class="mt-14 grid grid-cols-1 items-start gap-10 motion-safe:animate-rise-block desk:grid-cols-[5fr_7fr]">
+      <div class="mt-14 split">
         <div>
-          <h3 class="text-lead leading-[1.2] font-medium tracking-head">The parts we found</h3>
-          <p class="mt-2 max-w-[46ch] text-body text-muted">The actual pieces of your page behind the numbers above.</p>
+          <h3 class="heading">The parts we found</h3>
+          <p class="note">The actual pieces of your page behind the numbers above.</p>
         </div>
         <div class="grid gap-10" id="culprits"></div>
       </div>
 
-      <div class="mt-[clamp(80px,9vw,140px)] grid grid-cols-1 items-start gap-10 motion-safe:animate-rise-block desk:grid-cols-[5fr_7fr]">
+      <div class="mt-part split">
         <div>
-          <h3 class="text-lead leading-[1.2] font-medium tracking-head">What your page is made of</h3>
-          <p class="mt-2 max-w-[46ch] text-body text-muted" id="weight-note"></p>
+          <h3 class="heading">What your page is made of</h3>
+          <p class="note" id="weight-note"></p>
         </div>
         <ul class="grid gap-3.5" id="weight" data-ui></ul>
       </div>
 
-      <div class="mt-[clamp(80px,9vw,140px)] motion-safe:animate-rise-block">
-        <h3 class="text-lead leading-[1.2] font-medium tracking-head">Loading timeline</h3>
-        <p class="mt-2 max-w-[46ch] text-body text-muted">The first 30 files your page asked for, in order. Long bars are slow files.</p>
+      <div class="mt-part motion-safe:animate-rise-block">
+        <h3 class="heading">Loading timeline</h3>
+        <p class="note">The first 30 files your page asked for, in order. Long bars are slow files.</p>
         <div class="mt-7 overflow-x-auto rounded-md bg-surface p-5 text-sm" id="waterfall" data-ui></div>
       </div>
 
-      <div class="mt-[clamp(80px,9vw,140px)] grid grid-cols-1 items-start gap-10 motion-safe:animate-rise-block desk:grid-cols-[5fr_7fr]" id="third-block">
+      <div class="mt-part split" id="third-block">
         <div>
-          <h3 class="text-lead leading-[1.2] font-medium tracking-head">Other companies' code</h3>
-          <p class="mt-2 max-w-[46ch] text-body text-muted">Ads, chat boxes, trackers and widgets your page loads from other companies.</p>
+          <h3 class="heading">Other companies' code</h3>
+          <p class="note">Ads, chat boxes, trackers and widgets your page loads from other companies.</p>
         </div>
         <div data-ui class="overflow-x-auto">
           <table class="w-full border-collapse text-[15px]">
@@ -150,7 +150,7 @@
       </details>
     </section>
 
-    <section class="mt-[clamp(96px,10vw,160px)] grid grid-cols-1 items-start gap-10 bg-field px-gutter py-[clamp(72px,9vw,140px)] text-field-ink desk:grid-cols-[4fr_8fr] motion-safe:*:transition-[opacity,translate] motion-safe:*:duration-700 motion-safe:*:ease-out-expo motion-safe:data-hide:*:translate-y-6 motion-safe:data-hide:*:opacity-0 motion-safe:*:nth-2:delay-80" id="batch" aria-labelledby="batch-title" data-reveal>
+    <section class="mt-section grid grid-cols-1 items-start gap-10 bg-field px-gutter py-[clamp(72px,9vw,140px)] text-field-ink desk:grid-cols-[4fr_8fr] reveal-kids motion-safe:*:nth-2:delay-80" id="batch" aria-labelledby="batch-title" data-reveal>
       <div>
         <h2 id="batch-title" class="max-w-[10ch] text-head leading-none font-light tracking-display">Test many pages</h2>
         <p class="mt-5 max-w-[36ch]">Paste up to 50 links, one per line. We test three at a time and list them slowest first, so you know which pages to fix.</p>
@@ -161,10 +161,10 @@
         <fieldset class="mt-6">
           <legend class="mb-2.5 font-medium">Test them on</legend>
           <div class="grid grid-cols-2 gap-2 desk:grid-cols-4">
-            <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-field-line bg-white px-3 text-center transition-colors duration-140 hover:bg-field has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="batch-device" value="mobile" checked class="sr-only">Phone</label>
-            <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-field-line bg-white px-3 text-center transition-colors duration-140 hover:bg-field has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="batch-device" value="desktop" class="sr-only">Computer</label>
-            <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-field-line bg-white px-3 text-center transition-colors duration-140 hover:bg-field has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="batch-device" value="tablet" class="sr-only">Tablet</label>
-            <label class="flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-field-line bg-white px-3 text-center transition-colors duration-140 hover:bg-field has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent"><input type="radio" name="batch-device" value="small-phone" class="sr-only">Small phone</label>
+            <label class="choice-light"><input type="radio" name="batch-device" value="mobile" checked class="sr-only">Phone</label>
+            <label class="choice-light"><input type="radio" name="batch-device" value="desktop" class="sr-only">Computer</label>
+            <label class="choice-light"><input type="radio" name="batch-device" value="tablet" class="sr-only">Tablet</label>
+            <label class="choice-light"><input type="radio" name="batch-device" value="small-phone" class="sr-only">Small phone</label>
           </div>
         </fieldset>
         <div class="mt-5 flex flex-wrap items-center justify-between gap-4">
@@ -172,7 +172,7 @@
             <label for="batch-region" class="text-field-muted">Test them from</label>
             <select id="batch-region" name="batch-region" class="min-h-11 cursor-pointer rounded-sm border border-field-line bg-white px-3 focus:border-accent"><option value="">Our usual test computer</option></select>
           </p>
-          <button class="ml-auto min-h-13 cursor-pointer rounded-sm bg-accent px-7 font-medium text-bg transition duration-140 ease-out-expo active:scale-97 enabled:hover:bg-accent-hover disabled:cursor-progress disabled:opacity-55" type="submit" id="batch-button">Test all</button>
+          <button class="ml-auto btn" type="submit" id="batch-button">Test all</button>
         </div>
         <p class="mt-4 min-h-[1.5em] data-error:text-error-dark" id="batch-status" role="status" aria-live="polite"></p>
         <div class="overflow-x-auto" id="batch-results" hidden>
@@ -184,18 +184,18 @@
       </form>
     </section>
 
-    <section class="grid grid-cols-1 gap-10 px-gutter pt-[clamp(96px,10vw,160px)] desk:grid-cols-[4fr_8fr]" id="how" aria-labelledby="how-title">
-      <h2 id="how-title" class="self-start text-[9vw] leading-none font-light tracking-display desk:sticky desk:top-24 desk:text-[clamp(2.5rem,4vw,4rem)]">How it works</h2>
+    <section class="grid grid-cols-1 gap-10 px-gutter pt-section desk:grid-cols-[4fr_8fr]" id="how" aria-labelledby="how-title">
+      <h2 id="how-title" class="side-title">How it works</h2>
       <div>
-      <div class="max-w-140 motion-safe:*:transition-[opacity,translate] motion-safe:*:duration-700 motion-safe:*:ease-out-expo motion-safe:data-hide:*:translate-y-6 motion-safe:data-hide:*:opacity-0 motion-safe:*:nth-2:delay-80 motion-safe:*:nth-3:delay-160" data-reveal>
+      <div class="max-w-140 reveal-kids motion-safe:*:nth-2:delay-80 motion-safe:*:nth-3:delay-160" data-reveal>
         <p class="flex items-baseline gap-3 text-[1.25rem] font-medium"><span class="text-[15px] text-accent tabular-nums">01</span>First, you paste your link.</p>
         <div class="mt-4 flex gap-2.5 rounded-md bg-surface p-5" data-ui><span class="flex-1 rounded-sm border border-line bg-bg px-4 py-3 text-[15px]">mybakery.com</span><span class="rounded-sm bg-accent px-4.5 py-3 text-[15px] font-medium text-bg">Check speed</span></div>
       </div>
-      <div class="mt-16 max-w-140 motion-safe:*:transition-[opacity,translate] motion-safe:*:duration-700 motion-safe:*:ease-out-expo motion-safe:data-hide:*:translate-y-6 motion-safe:data-hide:*:opacity-0 motion-safe:*:nth-2:delay-80 motion-safe:*:nth-3:delay-160" data-reveal>
+      <div class="mt-16 max-w-140 reveal-kids motion-safe:*:nth-2:delay-80 motion-safe:*:nth-3:delay-160" data-reveal>
         <p class="flex items-baseline gap-3 text-[1.25rem] font-medium"><span class="text-[15px] text-accent tabular-nums">02</span>Then Google opens it like a visitor would.</p>
         <p class="mt-4 rounded-md bg-surface p-5 text-ink">A mid-range phone on a slow mobile connection, the way most of your visitors arrive. It records every file, every pause and every jump.</p>
       </div>
-      <div class="mt-16 max-w-140 motion-safe:*:transition-[opacity,translate] motion-safe:*:duration-700 motion-safe:*:ease-out-expo motion-safe:data-hide:*:translate-y-6 motion-safe:data-hide:*:opacity-0 motion-safe:*:nth-2:delay-80 motion-safe:*:nth-3:delay-160" data-reveal>
+      <div class="mt-16 max-w-140 reveal-kids motion-safe:*:nth-2:delay-80 motion-safe:*:nth-3:delay-160" data-reveal>
         <p class="flex items-baseline gap-3 text-[1.25rem] font-medium"><span class="text-[15px] text-accent tabular-nums">03</span>You get the answer in plain words.</p>
         <div class="mt-4 block w-[min(760px,100%)] rounded-md bg-field p-6 text-field-ink" data-ui>
           <p class="mb-3 text-sm text-field-muted">Example of a report line</p>
@@ -206,36 +206,36 @@
       </div>
     </section>
 
-    <section class="grid grid-cols-1 gap-10 px-gutter pt-[clamp(96px,10vw,160px)] desk:grid-cols-[4fr_8fr]" id="faq" aria-labelledby="faq-title">
-      <h2 id="faq-title" data-reveal class="motion-safe:transition-[opacity,translate] motion-safe:duration-700 motion-safe:ease-out-expo motion-safe:data-hide:translate-y-6 motion-safe:data-hide:opacity-0 self-start text-[9vw] leading-none font-light tracking-display desk:sticky desk:top-24 desk:text-[clamp(2.5rem,4vw,4rem)]">Questions</h2>
+    <section class="grid grid-cols-1 gap-10 px-gutter pt-section desk:grid-cols-[4fr_8fr]" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title" data-reveal class="motion-safe:transition-[opacity,translate] motion-safe:duration-700 motion-safe:ease-out-expo motion-safe:data-hide:translate-y-6 motion-safe:data-hide:opacity-0 side-title">Questions</h2>
       <div class="grid gap-2 motion-safe:*:transition-[opacity,translate] motion-safe:*:duration-700 motion-safe:*:ease-out-expo motion-safe:data-hide:*:translate-y-6 motion-safe:data-hide:*:opacity-0 motion-safe:*:nth-2:delay-60 motion-safe:*:nth-3:delay-120 motion-safe:*:nth-4:delay-180 motion-safe:*:nth-5:delay-240 motion-safe:*:nth-6:delay-300 motion-safe:*:nth-7:delay-360" id="faq-list" data-reveal>
-        <details name="faq" class="group/faq rounded-md bg-surface transition-colors duration-180 open:bg-surface-2 not-open:hover:bg-surface-2">
-          <summary class="relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0">What does this test?</summary>
-          <p class="max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted">How quickly your page shows up, how long it freezes and whether it jumps around while loading. We also check how easy it is to use, whether it is built safely and how easy it is for Google to find.</p>
+        <details name="faq" class="group/faq faq-item transition-colors duration-180">
+          <summary class="faq-q">What does this test?</summary>
+          <p class="faq-a">How quickly your page shows up, how long it freezes and whether it jumps around while loading. We also check how easy it is to use, whether it is built safely and how easy it is for Google to find.</p>
         </details>
-        <details name="faq" class="group/faq rounded-md bg-surface transition-colors duration-180 open:bg-surface-2 not-open:hover:bg-surface-2">
-          <summary class="relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0">Is it free?</summary>
-          <p class="max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted">Yes. The test runs on Google's free PageSpeed service, the same one web developers use. We turn its answer into plain English.</p>
+        <details name="faq" class="group/faq faq-item transition-colors duration-180">
+          <summary class="faq-q">Is it free?</summary>
+          <p class="faq-a">Yes. The test runs on Google's free PageSpeed service, the same one web developers use. We turn its answer into plain English.</p>
         </details>
-        <details name="faq" class="group/faq rounded-md bg-surface transition-colors duration-180 open:bg-surface-2 not-open:hover:bg-surface-2">
-          <summary class="relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0">What is a good score?</summary>
-          <p class="max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted">90 or more is fast. 50 to 89 works but visitors notice the wait. Under 50 is slow, and many people leave before the page loads. Phone scores are usually lower than computer scores.</p>
+        <details name="faq" class="group/faq faq-item transition-colors duration-180">
+          <summary class="faq-q">What is a good score?</summary>
+          <p class="faq-a">90 or more is fast. 50 to 89 works but visitors notice the wait. Under 50 is slow, and many people leave before the page loads. Phone scores are usually lower than computer scores.</p>
         </details>
-        <details name="faq" class="group/faq rounded-md bg-surface transition-colors duration-180 open:bg-surface-2 not-open:hover:bg-surface-2">
-          <summary class="relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0">Why does my score change each time?</summary>
-          <p class="max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted">Your server, the network and ads on the page are a little different every time. A change of a few points means nothing. Run the test two or three times and look at the middle result.</p>
+        <details name="faq" class="group/faq faq-item transition-colors duration-180">
+          <summary class="faq-q">Why does my score change each time?</summary>
+          <p class="faq-a">Your server, the network and ads on the page are a little different every time. A change of a few points means nothing. Run the test two or three times and look at the middle result.</p>
         </details>
-        <details name="faq" class="group/faq rounded-md bg-surface transition-colors duration-180 open:bg-surface-2 not-open:hover:bg-surface-2">
-          <summary class="relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0">What are the real visitor numbers?</summary>
-          <p class="max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted">Google collects speed numbers from Chrome users who visit your site. If your site is busy enough, we show what they actually experienced over the last 28 days. Small sites often do not have enough visitors yet.</p>
+        <details name="faq" class="group/faq faq-item transition-colors duration-180">
+          <summary class="faq-q">What are the real visitor numbers?</summary>
+          <p class="faq-a">Google collects speed numbers from Chrome users who visit your site. If your site is busy enough, we show what they actually experienced over the last 28 days. Small sites often do not have enough visitors yet.</p>
         </details>
-        <details name="faq" class="group/faq rounded-md bg-surface transition-colors duration-180 open:bg-surface-2 not-open:hover:bg-surface-2">
-          <summary class="relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0">Can this make my site faster?</summary>
-          <p class="max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted">It tells you what to fix, but it cannot change your site. Send the "What to fix first" list to whoever built your website. Smaller photos and fewer add-ons usually help most.</p>
+        <details name="faq" class="group/faq faq-item transition-colors duration-180">
+          <summary class="faq-q">Can this make my site faster?</summary>
+          <p class="faq-a">It tells you what to fix, but it cannot change your site. Send the "What to fix first" list to whoever built your website. Smaller photos and fewer add-ons usually help most.</p>
         </details>
-        <details name="faq" class="group/faq rounded-md bg-surface transition-colors duration-180 open:bg-surface-2 not-open:hover:bg-surface-2">
-          <summary class="relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0">Does this test my internet speed?</summary>
-          <p class="max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted">No. It tests your website. The test runs on Google's computers, so your own internet connection does not affect the result.</p>
+        <details name="faq" class="group/faq faq-item transition-colors duration-180">
+          <summary class="faq-q">Does this test my internet speed?</summary>
+          <p class="faq-a">No. It tests your website. The test runs on Google's computers, so your own internet connection does not affect the result.</p>
         </details>
       </div>
     </section>
@@ -243,7 +243,7 @@
 
   <footer class="mt-24 grid grid-cols-1 gap-2 border-t border-line/60 px-gutter pt-8 pb-8 desk:mt-32 text-sm desk:grid-cols-[1fr_auto_1fr] desk:items-baseline desk:gap-6 desk:text-[15px]">
     <span class="text-muted">A plain-English website speed test</span>
-    <span class="flex gap-6"><a class="underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current" href="#test">Test a page</a><a class="underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current" href="#batch">Test many</a><a class="underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current" href="#faq">Questions</a></span>
+    <span class="flex gap-6"><a class="nav-link" href="#test">Test a page</a><a class="nav-link" href="#batch">Test many</a><a class="nav-link" href="#faq">Questions</a></span>
     <span class="text-muted desk:text-right">Speed tests run by Google · 2026</span>
   </footer>
 

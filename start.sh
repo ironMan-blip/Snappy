@@ -13,7 +13,7 @@ fi
 if [ ! -x node_modules/.bin/lighthouse ]; then
   if command -v npm >/dev/null 2>&1; then
     echo "Installing Lighthouse for tablet tests (one time)..."
-    npm install --silent || echo "Warning: npm install failed. Tablet and small-phone tests will not work."
+    npm install --omit=dev --silent || echo "Warning: npm install failed. Tablet and small-phone tests will not work."
   else
     echo "Note: install Node.js (https://nodejs.org) for tablet and small-phone tests."
   fi
