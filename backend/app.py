@@ -78,8 +78,14 @@ def parse_regions(text):
     for part in filter(str.strip, text.split(',')):
         name, sep, base = (x.strip() for x in part.partition('='))
         base = base.rstrip('/')
-        u = urlsplit(base)
-        if not sep or not name or not (u.scheme == 'https' or (u.scheme == 'http' and u.hostname in ('localhost', '127.0.0.1'))):
+        try:
+            u = urlsplit(base)
+        except ValueError:  # e.g. an unclosed [IPv6
+            u = urlsplit('')
+        # /api/lighthouse is appended to base, so a query or fragment would swallow it
+        safe = u.hostname and not (u.query or u.fragment) and \
+            (u.scheme == 'https' or (u.scheme == 'http' and u.hostname in ('localhost', '127.0.0.1')))
+        if not sep or not name or not safe:
             print(f'Warning: REGIONS entry {part.strip()!r} skipped; write it as Name=https://...', file=sys.stderr)
             continue
         regions[name] = base
@@ -248,7 +254,8 @@ def run_lighthouse(url, device):
 def fetch_remote(url, device, region):
     """Runs the test with Lighthouse on the Snappy worker in that region; returns its answer in Google's shape."""
     req = Request(f'{REGIONS[region]}/api/lighthouse', data=json.dumps({'url': url, 'device': device}).encode(),
-                  headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {WORKER_TOKEN}'})
+                  headers={'Content-Type': 'application/json'})
+    req.add_unredirected_header('Authorization', f'Bearer {WORKER_TOKEN}')  # never sent on to a redirect's host
     unreachable = f'Could not reach the test computer in {region}. Please try again later.'
     try:
         with urlopen(req, timeout=TIMEOUT_S + 15) as res:  # the worker has its own TIMEOUT_S limit
@@ -259,8 +266,9 @@ def fetch_remote(url, device, region):
         except (ValueError, OSError):
             body = None
         message = body.get('error') if isinstance(body, dict) else None
-        # The worker is ours and words its errors for visitors; a 403 means the tokens differ, which visitors cannot fix.
-        if not isinstance(message, str) or err.code == 403:
+        # The worker is ours and words its errors for visitors; 403 (tokens differ) and 404 (no WORKER_TOKEN there)
+        # are setup faults visitors cannot fix.
+        if not isinstance(message, str) or err.code in (403, 404):
             raise TestError(unreachable)
         raise TestError(message, err.code if err.code in (400, 503, 504) else 502)
     except (socket.timeout, TimeoutError):

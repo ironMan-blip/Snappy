@@ -2,7 +2,7 @@
 // Everything from Google is put on the page with textContent, never as HTML.
 
 // View only: the server (app.py, report.py) checks links, rates, formats, words and sorts everything.
-const TIMEOUT_MS = 130000; // a bit over the server's 120 s wait on Google
+const TIMEOUT_MS = 140000; // a bit over the server's longest wait: 135 s on a region worker
 const OFFLINE = 'We could not connect. Check your internet connection and try again.';
 const FAILED = 'Something went wrong while testing. Please try again.';
 const WAIT_MESSAGES = [

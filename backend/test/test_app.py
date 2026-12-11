@@ -165,8 +165,19 @@ class CacheTest(unittest.TestCase):
 
     def test_parse_regions_keeps_only_safe_urls(self):
         with mock.patch('sys.stderr'):
-            got = a.parse_regions('Tokyo=https://t.example/, Bad=http://b.example, Here=http://localhost:9000,junk,')
+            got = a.parse_regions('Tokyo=https://t.example/, Bad=http://b.example, Here=http://localhost:9000,junk,'
+                                  'Empty=https://, Q=https://q.example/?x, V6=https://[::1')
         self.assertEqual(got, {'Tokyo': 'https://t.example', 'Here': 'http://localhost:9000'})
+
+    def test_worker_setup_faults_and_redirects_hide_details_and_token(self):
+        err = a.HTTPError('u', 404, 'nf', {}, mock.MagicMock())
+        err.read = lambda *x: b'{"error": "Not found."}'
+        with mock.patch.dict(a.REGIONS, {'Tokyo': 'https://tokyo.example'}), mock.patch.object(a, 'urlopen', side_effect=err) as op, \
+                self.assertRaisesRegex(a.TestError, 'Could not reach the test computer in Tokyo'):
+            a.fetch_remote('https://a.com/', 'mobile', 'Tokyo')
+        req = op.call_args[0][0]
+        self.assertNotIn('Authorization', req.headers)  # urllib copies only these onto a redirect
+        self.assertTrue(req.unredirected_hdrs['Authorization'].startswith('Bearer '))
 
     def test_security_headers(self):
         res = self.client.get('/')
