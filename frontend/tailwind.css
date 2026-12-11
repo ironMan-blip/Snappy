@@ -36,6 +36,8 @@
   --tracking-head: -0.015em;
 
   --spacing-gutter: clamp(20px, 3vw, 40px);
+  --spacing-part: clamp(80px, 9vw, 140px);
+  --spacing-section: clamp(96px, 10vw, 160px);
   --breakpoint-desk: 861px;
 
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
@@ -44,18 +46,56 @@
   --animate-rise-2: rise 800ms var(--ease-out-expo) 90ms both;
   --animate-rise-head: rise 700ms var(--ease-out-expo) both;
   --animate-rise-block: rise 700ms var(--ease-out-expo) 120ms both;
-  --animate-shutter: shutter 1100ms cubic-bezier(0.76, 0, 0.24, 1) 150ms both;
-  --animate-settle: settle 1500ms cubic-bezier(0.33, 1, 0.68, 1) 150ms both;
   /* About how long Google usually takes; it slows to a crawl near the end instead of stopping. */
   --animate-fill: fill 40s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
 
   @keyframes rise { from { opacity: 0; translate: 0 24px; } }
-  @keyframes shutter { from { clip-path: polygon(144px 0, 100% 0, 100% 0, 0 0, 0 0, 144px 0); } }
-  @keyframes settle { from { scale: 1.06; } }
   @keyframes fill { to { scale: 0.96 1; } }
 }
 
 @layer base {
-  html { @apply scroll-smooth; }
+  html { @apply scroll-smooth scroll-pt-20; }
   :focus-visible { @apply outline-3 outline-offset-3 outline-accent; }
+}
+
+/* Components: repeated utility sets, named once. Each is self-contained; don't add classes that fight them. */
+@utility nav-link {
+  @apply underline decoration-transparent underline-offset-[0.25em] transition-colors duration-180 hover:decoration-current;
+}
+@utility btn {
+  @apply min-h-13 cursor-pointer rounded-sm bg-accent px-7 font-medium text-bg transition duration-140 ease-out-expo active:scale-97 enabled:hover:bg-accent-hover disabled:cursor-progress disabled:opacity-55;
+}
+/* A radio drawn as a button: on the dark form, and on the light batch panel. */
+@utility choice {
+  @apply flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-line px-3 text-center transition-colors duration-140 hover:bg-surface-2 has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent;
+}
+@utility choice-light {
+  @apply flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-field-line bg-white px-3 text-center transition-colors duration-140 hover:bg-field has-checked:border-accent has-checked:bg-accent/10 has-checked:font-medium has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent;
+}
+@utility heading {
+  @apply text-lead leading-[1.2] font-medium tracking-head;
+}
+@utility note {
+  @apply mt-2 max-w-[46ch] text-body text-muted;
+}
+/* A report row: words on the left, data on the right. */
+@utility split {
+  @apply grid grid-cols-1 items-start gap-10 motion-safe:animate-rise-block desk:grid-cols-[5fr_7fr];
+}
+@utility side-title {
+  @apply self-start text-[9vw] leading-none font-light tracking-display desk:sticky desk:top-24 desk:text-[clamp(2.5rem,4vw,4rem)];
+}
+/* Children fade up once app.js removes data-hide; add nth-*:delay-* per use.
+   Not on #faq-list: its children own a transition-colors that this must override, and @utility sorts before it. */
+@utility reveal-kids {
+  @apply motion-safe:*:transition-[opacity,translate] motion-safe:*:duration-700 motion-safe:*:ease-out-expo motion-safe:data-hide:*:translate-y-6 motion-safe:data-hide:*:opacity-0;
+}
+@utility faq-item {
+  @apply rounded-md bg-surface open:bg-surface-2 not-open:hover:bg-surface-2;
+}
+@utility faq-q {
+  @apply relative min-h-18 cursor-pointer list-none py-5.5 pr-16 pl-6 text-[1.25rem] font-medium [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:right-6 before:-mt-[1.5px] before:h-[3px] before:w-4 before:bg-current after:absolute after:top-1/2 after:right-6 after:-mt-[1.5px] after:h-[3px] after:w-4 after:rotate-90 after:bg-current after:transition-[rotate] after:duration-180 after:ease-out-expo group-open/faq:after:rotate-0;
+}
+@utility faq-a {
+  @apply max-w-[52ch] px-6 pb-6 text-[1.0625rem] text-muted;
 }

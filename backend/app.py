@@ -1,65 +1,49 @@
-"""Snappy server: serves the page and runs tests through Google PageSpeed Insights.
+"""Snappy server: serves the page, caches reports and limits visitors; runners.py runs the tests.
 
 Run: GOOGLE_API_KEY=... python3 app.py   then open http://localhost:8000
 """
+import hmac
+import ipaddress
 import json
 import os
-import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import urlopen
 
 from flask import Flask, Response, jsonify, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from report import batch_row, friendly_error, normalize_url, summarize
+from config import REGIONS, ROOT, TRUSTED_PROXIES, WORKER_TOKEN
+from report import batch_row, normalize_url, summarize
+from runners import BUSY, DEVICES, LOCAL_DEVICES, TestError, fetch_remote, fetch_test, run_lighthouse
 
-API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
-TIMEOUT_S = 120
-DEVICES = ('mobile', 'desktop')
 BATCH_LIMIT = 50
 BATCH_PARALLEL = 3
-
-
-
-def load_env(path):
-    """Loads KEY=value lines (optionally "export KEY=value"); real environment variables win."""
-    if not os.path.exists(path):
-        return
-    with open(path, encoding='utf-8-sig') as f:
-        for line in f:
-            k, sep, v = line.strip().partition('=')
-            k = k.strip()
-            if k.startswith('export '):
-                k = k[len('export '):].strip()
-            if not sep or not k or k.startswith('#'):
-                continue
-            v = v.strip()
-            if v[:1] in ('"', "'") and v[0] in v[1:]:
-                v = v[1:v.index(v[0], 1)]  # quoted: keep everything inside, including " #"
-            else:
-                v = v.split(' #', 1)[0].strip()
-            os.environ.setdefault(k, v)
-
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-load_env(os.path.join(ROOT, '.env'))
-GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '').strip()
+BATCH_WAIT_S = 300  # how long a batch link keeps retrying while Snappy is busy, before its row says so
+BATCH_RETRY_S = 5
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'frontend'), static_url_path='')
 app.config['MAX_CONTENT_LENGTH'] = 256 * 1024  # a batch is at most 50 links; refuse huge bodies
+if TRUSTED_PROXIES:  # behind a proxy remote_addr is the proxy, so every visitor would share one limit
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=TRUSTED_PROXIES)
 CACHE_MAX = 500  # reports kept; the oldest goes first
 CACHE_TTL_S = 3600  # after this a site is tested again, so fixes show up
 cache = {}  # "device|url" -> (time, summary), oldest first, so switching back is instant
-_key_locks = {}  # "device|url" -> [lock, requests using it], so a second request for a running test waits for it
+# "device|url" -> [lock, requests using it, (message, status) of a failed test], so a second request for a
+# running test waits for it and shares its answer, even a failure: running a second test after waiting for the
+# first could take twice the page's time limit.
+_key_locks = {}
 _guard = threading.Lock()  # guards cache, _key_locks and _recent
 MAX_RUNNING = 8  # Google tests at once across all visitors; a batch uses 3
 _running = threading.BoundedSemaphore(MAX_RUNNING)
+MAX_WAITERS = 4  # requests queued behind one running test of the same link; waiting is free, so more would let one visitor hold every thread
 IP_LIMIT = 100  # new (uncached) tests per visitor per window: a 50-link batch on both devices
 IP_WINDOW_S = 3600
-_recent = {}  # visitor IP -> times of their recent uncached tests
+_recent = {}  # visitor() -> times of their recent uncached tests
+# Batches one visitor may stream at once. Waiting while Snappy is busy costs no tests, so without this one visitor
+# could open hundreds of batches, each holding 3 threads for up to BATCH_WAIT_S per link.
+BATCH_OPEN_MAX = 2
+_open_batches = {}  # visitor() -> batches streaming now
 CSP = ("default-src 'self'; script-src 'self'; "
        "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; "
        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
@@ -71,9 +55,22 @@ def cached(key):
         return hit[1] if hit and time.monotonic() - hit[0] < CACHE_TTL_S else None
 
 
+def visitor(ip):
+    """The key a visitor's limits count under: their IPv4 address, or their IPv6 /56. Homes and servers get a whole
+    /56 or /48, so counting each /64 would give one visitor 256 or more allowances."""
+    try:
+        addr = ipaddress.ip_address(ip)
+        if addr.version == 6:
+            return str(addr.ipv4_mapped or ipaddress.ip_network(f'{addr}/56', strict=False))
+    except ValueError:
+        pass
+    return ip
+
+
 def allow(ip):
     """Counts one uncached test for this visitor; False once they hit IP_LIMIT in IP_WINDOW_S."""
     now = time.monotonic()
+    ip = visitor(ip)
     with _guard:
         if len(_recent) > 10000:  # forget idle visitors so the table stays small
             for k in [k for k, ts in _recent.items() if now - ts[-1] >= IP_WINDOW_S]:
@@ -94,52 +91,29 @@ def store(key, summary):
             del cache[next(iter(cache))]
 
 
-def _no_constant(name):
-    raise ValueError(f'{name} is not a number')  # NaN/Infinity would crash the summary
 
-
-class TestError(Exception):
-    def __init__(self, message, status=502):
-        super().__init__(message)
-        self.status = status
-
-
-def fetch_test(url, device):
-    params = [('url', url), ('strategy', device)]
-    params += [('category', c) for c in ('performance', 'accessibility', 'best-practices', 'seo')]
-    if GOOGLE_API_KEY:
-        params.append(('key', GOOGLE_API_KEY))
-    deadline = time.monotonic() + TIMEOUT_S
+@app.post('/api/lighthouse')
+def lighthouse():
+    """Worker side of region tests: runs one Lighthouse test for the main Snappy server, which sends WORKER_TOKEN."""
+    if not WORKER_TOKEN:
+        return jsonify(error='Not found.'), 404
+    if not hmac.compare_digest(request.headers.get('Authorization', '').encode(), f'Bearer {WORKER_TOKEN}'.encode()):
+        return jsonify(error='Not allowed.'), 403
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+    url = normalize_url(body.get('url'))
+    device = body.get('device')
+    if not url or not isinstance(device, str) or device not in DEVICES:
+        return jsonify(error='That does not look like a website link. Try something like yourwebsite.com'), 400
     try:
-        with urlopen(f'{API}?{urlencode(params)}', timeout=TIMEOUT_S) as res:
-            chunks = []
-            # shortcut: the wait for Google's first byte is still bounded per read, not by the deadline.
-            while chunk := res.read(65536):
-                if time.monotonic() > deadline:
-                    raise TimeoutError
-                chunks.append(chunk)
-            data = json.loads(b''.join(chunks), parse_constant=_no_constant)
-    except HTTPError as err:
-        try:
-            body = json.load(err)
-            error = body.get('error') if isinstance(body, dict) else None
-            message = str(error.get('message') or '') if isinstance(error, dict) else ''
-        except (ValueError, OSError):
-            message = ''
-        if err.code == 429 and not GOOGLE_API_KEY:
-            raise TestError('Google needs a free key before it will run tests. Open README.txt and follow the steps.')
-        raise TestError(friendly_error(err.code, message))
-    except (socket.timeout, TimeoutError):
-        raise TestError('The test took too long. Very slow sites sometimes do this. Please try again.', 504)
-    except URLError as err:
-        if isinstance(err.reason, socket.timeout):
-            raise TestError('The test took too long. Very slow sites sometimes do this. Please try again.', 504)
-        raise TestError('Could not reach Google. Check the server\'s internet connection.')
-    except ValueError:  # Google answered 200 with something that is not JSON
-        raise TestError('Unexpected answer from Google.')
-    except OSError:  # connection dropped while reading the answer
-        raise TestError('Could not reach Google. Check the server\'s internet connection.')
-    return data
+        return jsonify(run_lighthouse(url, device))
+    except TestError as err:
+        return jsonify(error=str(err)), err.status
+
+
+@app.get('/api/regions')
+def regions():
+    return jsonify(list(REGIONS))
 
 
 @app.after_request
@@ -155,30 +129,49 @@ def index():
     return app.send_static_file('index.html')
 
 
-def get_report(raw_url, device, ip):
-    """Checks the link, then returns the cached or freshly tested summary. Raises TestError with the HTTP status."""
+def get_report(raw_url, device, ip, region=''):
+    """Checks the link, then returns the cached or freshly tested summary. Raises TestError with the HTTP status.
+    region: '' tests at Google (phone, computer) or here (other sizes); a REGIONS name tests on that worker."""
     url = normalize_url(raw_url)
     if not url:
         raise TestError('That does not look like a website link. Try something like yourwebsite.com', 400)
     if device not in DEVICES:
-        raise TestError('Device must be mobile or desktop.', 400)
-    key = f'{device}|{url}'
+        raise TestError('Unknown test device.', 400)
+    if region and region not in REGIONS:
+        raise TestError('Unknown test location.', 400)
+    key = f'{device}|{region}|{url}' if region else f'{device}|{url}'
+    summary = cached(key)  # cache hits never wait, so only waits for a running test count against MAX_WAITERS
+    if summary is not None:
+        return summary
     with _guard:
-        entry = _key_locks.setdefault(key, [threading.Lock(), 0])
+        entry = _key_locks.setdefault(key, [threading.Lock(), 0, None])
+        if entry[1] > MAX_WAITERS:
+            raise TestError(BUSY, 503)
         entry[1] += 1
     try:
         with entry[0]:
             summary = cached(key)
             if summary is None:
-                if not allow(ip):
-                    raise TestError('You have run a lot of tests in the last hour. Please try again later.', 429)
+                if entry[2]:
+                    raise TestError(*entry[2])
                 if not _running.acquire(blocking=False):
-                    raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
+                    raise TestError(BUSY, 503)
                 try:
-                    summary = summarize(fetch_test(url, device))
-                except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
-                    # Google's answer had an odd shape; Python's own message means nothing to visitors.
-                    raise TestError('Unexpected answer from Google.')
+                    if not allow(ip):  # counted only once a slot is free, so busy answers cost the visitor nothing
+                        raise TestError('You have run a lot of tests in the last hour. Please try again later.', 429)
+                    try:
+                        if region:
+                            answer = fetch_remote(url, device, region)
+                        else:
+                            answer = (run_lighthouse if device in LOCAL_DEVICES else fetch_test)(url, device)
+                        summary = summarize(answer, device, region)
+                    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                        # The answer had an odd shape; Python's own message means nothing to visitors.
+                        entry[2] = ('The test gave an unexpected answer.', 502)
+                        raise TestError(*entry[2])
+                    except TestError as err:
+                        entry[2] = (str(err), err.status)
+                        raise
                 finally:
                     _running.release()
                 store(key, summary)
@@ -193,8 +186,8 @@ def get_report(raw_url, device, ip):
 @app.get('/api/report')
 def report():
     try:
-        # shortcut: remote_addr is the proxy's address behind a reverse proxy; use ProxyFix there.
-        return jsonify(get_report(request.args.get('url'), request.args.get('device', 'mobile'), request.remote_addr))
+        return jsonify(get_report(request.args.get('url'), request.args.get('device', 'mobile'), request.remote_addr,
+                                  request.args.get('region', '')))
     except TestError as err:
         return jsonify(error=str(err)), err.status
 
@@ -213,26 +206,52 @@ def batch():
     body = body if isinstance(body, dict) else {}
     device = body.get('device', 'mobile')
     if device not in DEVICES:
-        return jsonify(error='Device must be mobile or desktop.'), 400
-    lines = str(body.get('urls') or '').split()
+        return jsonify(error='Unknown test device.'), 400
+    region = body.get('region') or ''
+    if region and (not isinstance(region, str) or region not in REGIONS):
+        return jsonify(error='Unknown test location.'), 400
+    urls = body.get('urls')
+    lines = urls.split() if isinstance(urls, str) else []  # a list or number would turn into junk rows like "['a.com',"
     links = list(dict.fromkeys(lines))[:BATCH_LIMIT]  # the server checks each link; bad ones become failed rows
     if not links:
         return jsonify(error='Paste at least one website link, like yourwebsite.com'), 400
     skipped = len(lines) - len(links)
     ip = request.remote_addr
+    who = visitor(ip)
+    with _guard:
+        if _open_batches.get(who, 0) >= BATCH_OPEN_MAX:
+            return jsonify(error='Your other batch tests are still running. Wait for them to finish, then try again.'), 429
+        _open_batches[who] = _open_batches.get(who, 0) + 1
+    gone = threading.Event()  # set when the visitor leaves, so waiting rows stop
+
+    def closed():
+        # The server calls this once the response ends or the visitor leaves, even before the stream started.
+        gone.set()
+        with _guard:
+            _open_batches[who] -= 1
+            if not _open_batches[who]:
+                del _open_batches[who]
 
     def run(link):
-        try:
-            return {'input': link, **batch_row(get_report(link, device, ip))}
-        except TestError as err:
-            return {'input': link, 'error': str(err)}
+        deadline = time.monotonic() + BATCH_WAIT_S
+        while True:
+            try:
+                return {'input': link, **batch_row(get_report(link, device, ip, region))}
+            except TestError as err:
+                # Busy is the only answer that waiting can change; retry outside the link's lock.
+                if str(err) != BUSY or time.monotonic() > deadline or gone.wait(BATCH_RETRY_S):
+                    return {'input': link, 'label': 'Could not test', 'error': str(err)}
+            except Exception:  # one broken row must not end the stream and leave the rest pending
+                app.logger.exception('batch row failed: %s', link)
+                return {'input': link, 'label': 'Could not test', 'error': 'Something went wrong while testing. Please try again.'}
 
     def state(rows, done):
         note = f' · {skipped} lines skipped (repeats or over {BATCH_LIMIT})' if skipped else ''
-        return json.dumps({'status': f'{done} of {len(rows)} tested{note}', 'rows': rows}) + '\n'
+        # finished lets the page tell a complete table from a cut connection without reading rows.
+        return json.dumps({'status': f'{done} of {len(rows)} tested{note}', 'finished': done == len(rows), 'rows': rows}) + '\n'
 
     def stream():
-        rows = [{'input': link, 'pending': True} for link in links]
+        rows = [{'input': link, 'pending': True, 'label': '…'} for link in links]
         pool = ThreadPoolExecutor(BATCH_PARALLEL)
         try:
             futures = {pool.submit(run, link): i for i, link in enumerate(links)}
@@ -243,9 +262,12 @@ def batch():
                     rows.sort(key=_batch_rank)
                 yield state(rows, done)
         finally:
+            gone.set()
             pool.shutdown(wait=False, cancel_futures=True)  # visitor left: skip the tests not started yet
 
-    return Response(stream(), mimetype='application/x-ndjson')
+    res = Response(stream(), mimetype='application/x-ndjson')
+    res.call_on_close(closed)
+    return res
 
 
 if __name__ == '__main__':
