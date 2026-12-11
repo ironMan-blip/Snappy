@@ -16,7 +16,7 @@ Snappy is a small Python (Flask) app. The server calls Google's free on [PageSpe
 - Phone and computer run on Google's API. Google offers only those two, so tablet and small phone run [Lighthouse](https://github.com/GoogleChrome/lighthouse) on the Snappy server itself (`npm install` and Google Chrome needed, at most 2 at once). These reports have no real-visitor data, and their numbers depend on the server's own connection and CPU.
 - **Test locations** (optional): pick where the test runs from, e.g. Tokyo or Frankfurt. Each location is another copy of Snappy (a *worker*) on a server in that place; it runs Lighthouse there for any device. Region reports have no real-visitor data. The picker shows only when the server has `REGIONS` set (see *Test locations* below).
 - Shows rotating "what is happening" messages and a progress bar while it waits. A test takes 20–60 s. Snappy stops waiting after 120 s.
-- The server keeps results in memory (keyed by `device|url`, or `device|region|url`), so it does not fetch a page twice while it runs.
+- The server keeps results in memory (keyed by `device|url`, or `device|region|url`), for up to 1 hour (at most 500 reports, oldest dropped first), so it does not test a page twice in that time. Each visitor may start 100 new tests an hour.
 
 **Report** (`#report`)
 | Section | What it shows |
@@ -113,10 +113,12 @@ The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER
 
 ```mermaid
 flowchart LR
-    Browser[frontend/app.js] -- "GET /api/report?url&device<br>POST /api/batch" --> App[app.py]
-    App -- normalize_url --> Report[report.py]
-    App -- "runPagespeed + key" --> PSI[Google PageSpeed v5]
-    App -- summarize --> Report
+    Browser[frontend/app.js] -- "GET /api/report?url&device&region<br>POST /api/batch" --> App[app.py]
+    App -- normalize_url / summarize --> Report[report.py]
+    App --> Runners[runners.py]
+    Runners -- "phone, computer + key" --> PSI[Google PageSpeed v5]
+    Runners -- "tablet, small phone" --> LH[local Lighthouse + Chrome] -- via --> Egress[egress.py]
+    Runners -- "region" --> Worker[remote Snappy worker]
     App -- "JSON summary or {error}" --> Browser
 ```
 
@@ -141,6 +143,7 @@ Needs `WORKER_TOKEN` set (404 otherwise) and `Authorization: Bearer <WORKER_TOKE
 | `rate_score(score)` | Lighthouse score 0–1 → `good` / `ok` / `poor` / `none`. |
 | `rate_server(ms)` | TTFB bands from web.dev: ≤ 800 ms good, ≤ 1800 ms ok, otherwise poor. |
 | `format_ms`, `format_bytes` | Formatting (`1.2 s`, `340 ms`, `1.4 MB`, `12 KB`). |
+| `batch_row(summary)` | One summary → a batch-table row (`score`, `rating`, `lcp`, `tbt`, `cls`). |
 | `collect_nodes(details)` | Finds every page element that an audit mentions, however deeply nested. |
 
 Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and Lighthouse 12 `*-insight` IDs). To support a new check, add a line to the map.
@@ -161,7 +164,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 ## Tests
 
 ```sh
-python3 -m unittest discover backend/test
+.venv/bin/python -m unittest discover backend/test   # needs Flask, so use the venv
 ```
 
 The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits, the batch stream, region tests and the worker token; `test_egress.py` covers the public-only proxy. Current status: **39/39 passing**. `frontend/app.js` has no automated tests.
@@ -172,7 +175,7 @@ The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatter
 
 - **Name:** replace "Snappy" in `frontend/index.html`.
 - **Colours and layout:** Tailwind utility classes in `frontend/index.html` and `frontend/app.js`; tokens in `frontend/tailwind.css`. Rebuild with `npm install && npm run build:css` (or `npm run watch:css` while editing).
-- **Batch limits:** `BATCH_LIMIT`, `BATCH_PARALLEL` in `app.py`. Test timeout: `TIMEOUT_S` in `runners.py`.
+- **Batch, cache and visitor limits:** `BATCH_LIMIT`, `BATCH_PARALLEL`, `CACHE_MAX`, `CACHE_TTL_S`, `IP_LIMIT`, `MAX_RUNNING` in `app.py`. Test timeout: `TIMEOUT_S` in `runners.py`.
 - **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES`, `PLAIN_TIPS`, `VERDICTS` and the other text in `summarize` in `report.py`.
 
 ---
