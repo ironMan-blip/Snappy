@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -80,10 +81,12 @@ def parse_regions(text):
         base = base.rstrip('/')
         try:
             u = urlsplit(base)
+            u.port  # raises on a bad or out-of-range port, which would fail every test later
         except ValueError:  # e.g. an unclosed [IPv6
             u = urlsplit('')
-        # /api/lighthouse is appended to base, so a query or fragment would swallow it
-        safe = u.hostname and not (u.query or u.fragment) and \
+        # /api/lighthouse is appended to base, so a query or fragment (even an empty one) would swallow it;
+        # spaces, control characters and user:pass@ make every request fail in http.client.
+        safe = u.hostname and not any(c in base for c in '?#@ ') and base.isprintable() and \
             (u.scheme == 'https' or (u.scheme == 'http' and u.hostname in ('localhost', '127.0.0.1')))
         if not sep or not name or not safe:
             print(f'Warning: REGIONS entry {part.strip()!r} skipped; write it as Name=https://...', file=sys.stderr)
@@ -185,7 +188,7 @@ def fetch_test(url, device):
         raise TestError('Could not reach Google. Check the server\'s internet connection.')
     except ValueError:  # Google answered 200 with something that is not JSON
         raise TestError('Unexpected answer from Google.')
-    except OSError:  # connection dropped while reading the answer
+    except (OSError, HTTPException):  # connection dropped or a garbled answer (IncompleteRead, BadStatusLine)
         raise TestError('Could not reach Google. Check the server\'s internet connection.')
     return data
 
@@ -277,7 +280,7 @@ def fetch_remote(url, device, region):
         raise TestError(TOO_LONG, 504) if isinstance(err.reason, socket.timeout) else TestError(unreachable)
     except ValueError:
         raise TestError('The test gave an unexpected answer.')
-    except OSError:
+    except (OSError, HTTPException):  # dropped connection or a garbled answer (IncompleteRead, BadStatusLine)
         raise TestError(unreachable)
 
 
