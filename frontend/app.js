@@ -105,7 +105,6 @@ function switchButton(d) {
   const b = el('button', SWITCH, d.label);
   b.type = 'button';
   b.addEventListener('click', () => {
-    // Tablet and small phone have no radio on the form; they are offered only here.
     const radio = document.querySelector(`input[name="device"][value="${d.device}"]`);
     if (radio) radio.checked = true;
     $('test').scrollIntoView({ behavior: 'smooth' });
