@@ -76,7 +76,7 @@ class CacheTest(unittest.TestCase):
         bad = {'lighthouseResult': {'categories': {'performance': {'score': 'x'}}, 'audits': {'x': {}}}}
         with mock.patch.object(a, 'fetch_test', return_value=bad):
             res = self.get()
-        self.assertEqual((res.status_code, res.get_json()), (502, {'error': 'Unexpected answer from Google.'}))
+        self.assertEqual((res.status_code, res.get_json()), (502, {'error': 'The test gave an unexpected answer.'}))
 
     def test_nan_from_google_rejected(self):
         res = mock.MagicMock()
@@ -102,6 +102,35 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(self.client.post('/api/batch', json={'urls': '  '}).status_code, 400)
         self.assertEqual(self.client.post('/api/batch', json={'urls': 'a.com', 'device': 'tv'}).status_code, 400)
         self.assertEqual(self.client.post('/api/batch', data='x').status_code, 400)
+
+    def test_local_devices_run_lighthouse_not_google(self):
+        with mock.patch.object(a, 'run_lighthouse', return_value=PSI) as lh, mock.patch.object(a, 'fetch_test') as g:
+            res = self.client.get('/api/report', query_string={'url': 'example.com', 'device': 'tablet'})
+        self.assertEqual((res.status_code, res.get_json()['device']), (200, 'tablet'))
+        lh.assert_called_once_with('https://example.com/', 'tablet')
+        g.assert_not_called()
+
+    def test_lighthouse_refuses_private_addresses(self):
+        with mock.patch.object(a.socket, 'getaddrinfo', return_value=[(2, 1, 6, '', ('10.0.0.5', 0))]), \
+                mock.patch.object(a.subprocess, 'Popen') as run, self.assertRaises(a.TestError) as err:
+            a.run_lighthouse('https://intranet.example.com/', 'tablet')
+        self.assertEqual(err.exception.status, 400)
+        run.assert_not_called()
+
+    def test_lighthouse_page_load_failure_is_plain_english(self):
+        def fake_run(args, **kw):
+            path = next(x for x in args if x.startswith('--output-path=')).split('=', 1)[1]
+            with open(path, 'w') as f:
+                json.dump({'runtimeError': {'code': 'CHROME_INTERSTITIAL_ERROR'}}, f)
+            proc = mock.MagicMock(returncode=1)
+            proc.communicate.return_value = (None, b'')
+            return proc
+        with mock.patch.object(a.socket, 'getaddrinfo', return_value=[(2, 1, 6, '', ('93.184.215.14', 0))]), \
+                mock.patch.object(a.os.path, 'exists', return_value=True), mock.patch.object(a.subprocess, 'Popen', fake_run), \
+                self.assertRaisesRegex(a.TestError, 'could not open that website'):
+            a.run_lighthouse('https://example.com/', 'small-phone')
+        self.assertTrue(a._local_running.acquire(blocking=False))  # slot given back
+        a._local_running.release()
 
     def test_security_headers(self):
         res = self.client.get('/')

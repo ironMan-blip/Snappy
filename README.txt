@@ -33,6 +33,10 @@ Open Terminal in this folder and run:
 The first run installs what Snappy needs (one time). Then open http://localhost:8000 in your browser. Paste a link and click "Check speed".
 A test takes 20 to 60 seconds. Press Ctrl+C in Terminal to stop Snappy.
 
+Tablet and small-phone tests run on your own computer instead of Google. They need
+Node.js (https://nodejs.org) and Google Chrome installed; ./start.sh sets up the rest.
+Phone and computer tests work without them.
+
 Your key stays on your computer (or server). Visitors never see it.
 Free limit: about 25,000 tests a day, far more than you need.
 

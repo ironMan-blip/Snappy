@@ -84,7 +84,8 @@ VERDICTS = {
     'poor': 'Slow. Many visitors leave before it loads.',
 }
 RATING_WORDS = {'good': 'good', 'ok': 'needs work', 'poor': 'slow'}  # read out by screen readers
-DEVICE_WORDS = {'mobile': 'a phone', 'desktop': 'a computer'}
+DEVICE_WORDS = {'mobile': 'a phone', 'desktop': 'a computer', 'tablet': 'a tablet', 'small-phone': 'a small phone'}
+FIELD_DEVICES = ('mobile', 'desktop')  # Google only shares real-visitor data with its own phone and computer tests
 
 
 def _round(x):
@@ -239,7 +240,7 @@ def _tip_savings(audit):
     return (m.get('LCP') or 0) + (m.get('FCP') or 0) + (m.get('TBT') or 0)
 
 
-def summarize(psi):
+def summarize(psi, device=None):
     lh = psi.get('lighthouseResult') if isinstance(psi, dict) else None
     if not isinstance(lh, dict) or not isinstance(lh.get('audits'), dict) or not isinstance(lh.get('categories'), dict) \
             or not lh['audits'] or not lh['categories']:
@@ -288,6 +289,8 @@ def summarize(psi):
                  if whole_site else
                  'From Chrome users who visited this page over the last 28 days. This is what people really experienced.'
                  if field_metrics else
+                 'Google shares real-visitor numbers only with phone and computer tests.'
+                 if device not in (None, *FIELD_DEVICES) else
                  'Google does not have enough visitor data for this site yet. That is normal for smaller sites; the test numbers above still apply.'),
     }
 
@@ -371,14 +374,13 @@ def summarize(psi):
         culprits.append({'title': 'These pieces move while loading', 'help': 'Give them a fixed size so the rest of the page stays still.', 'nodes': shift_nodes})
 
     rating = rate_score(perf.get('score'))
-    device = 'desktop' if (lh.get('configSettings') or {}).get('formFactor') == 'desktop' else 'mobile'
-    other = 'mobile' if device == 'desktop' else 'desktop'
+    if device not in DEVICE_WORDS:
+        device = 'desktop' if (lh.get('configSettings') or {}).get('formFactor') == 'desktop' else 'mobile'
     url = lh.get('finalDisplayedUrl') or lh.get('finalUrl') or lh.get('requestedUrl') or psi.get('id')
     return {
         'url': url,
         'device': device,
-        'otherDevice': other,
-        'switchLabel': f'Now test it on {DEVICE_WORDS[other]}',
+        'otherDevices': [{'device': d, 'label': w[0].upper() + w[1:]} for d, w in DEVICE_WORDS.items() if d != device],
         'meta': f'{url} · tested on {DEVICE_WORDS[device]}',
         'fetchTime': lh.get('fetchTime') or psi.get('analysisUTCTimestamp'),
         'score': score,

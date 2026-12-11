@@ -22,6 +22,7 @@ const STROKE = { good: 'stroke-good', ok: 'stroke-ok', poor: 'stroke-poor' };
 const FILE_COLOR = { document: 'bg-accent', script: 'bg-ok', stylesheet: 'bg-css', image: 'bg-good', font: 'bg-font' };
 const NOTE = 'mt-2 max-w-[46ch] text-body text-muted';
 const NUM = 'inline-grid h-7 min-w-10 place-items-center rounded-sm font-medium text-bg tabular-nums';
+const SWITCH = 'min-h-13 cursor-pointer bg-surface-2 px-7 font-medium text-ink transition duration-140 ease-out-expo active:scale-97 enabled:hover:bg-quiet-hover disabled:cursor-progress disabled:opacity-55';
 const num = (rating, text) => el('span', `${NUM} ${FILL[rating] || 'bg-muted'}`, text);
 let lastTest = null;
 
@@ -69,7 +70,7 @@ async function runTest(url, device) {
   const button = $('test-button');
   const status = $('status');
   button.disabled = true;
-  $('switch-device').disabled = true;
+  $('switch-devices').disabled = true;
   delete status.dataset.error;
   const stop = startWaiting();
   try {
@@ -77,7 +78,7 @@ async function runTest(url, device) {
     stop();
     status.textContent = '';
     $('url').value = s.url;
-    lastTest = { url, otherDevice: s.otherDevice };
+    lastTest = { url };
     showReport(s);
   } catch (err) {
     stop();
@@ -85,7 +86,7 @@ async function runTest(url, device) {
     status.dataset.error = '';
   } finally {
     button.disabled = false;
-    $('switch-device').disabled = false;
+    $('switch-devices').disabled = false;
   }
 }
 
@@ -100,13 +101,16 @@ $('test-another').addEventListener('click', () => {
   $('url').focus({ preventScroll: true });
 });
 
-$('switch-device').addEventListener('click', () => {
-  if (!lastTest) return;
-  const other = lastTest.otherDevice;
-  document.querySelector(`input[name="device"][value="${other}"]`).checked = true;
-  $('test').scrollIntoView({ behavior: 'smooth' });
-  runTest(lastTest.url, other);
-});
+function switchButton(d) {
+  const b = el('button', SWITCH, d.label);
+  b.type = 'button';
+  b.addEventListener('click', () => {
+    document.querySelector(`input[name="device"][value="${d.device}"]`).checked = true;
+    $('test').scrollIntoView({ behavior: 'smooth' });
+    runTest(lastTest.url, d.device);
+  });
+  return b;
+}
 
 /* ---------- report ---------- */
 
@@ -131,7 +135,8 @@ function showReport(s) {
   // Local time is the visitor's own, so only the browser can format it.
   const when = s.fetchTime ? new Date(s.fetchTime).toLocaleString() : '';
   $('report-meta').textContent = when ? `${s.meta} · ${when}` : s.meta;
-  $('switch-device').textContent = s.switchLabel;
+  const sw = $('switch-devices');
+  sw.replaceChildren(sw.querySelector('legend'), ...s.otherDevices.map(switchButton));
 
   const subs = $('subscores');
   subs.replaceChildren(...s.subscores.map((x) => {

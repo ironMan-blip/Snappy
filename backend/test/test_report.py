@@ -80,8 +80,9 @@ class ReportTest(unittest.TestCase):
     def test_view_ready_text(self):
         s = self.s
         self.assertEqual(s['verdict'], 'Okay, but visitors notice the wait.')
-        self.assertEqual((s['meta'], s['otherDevice'], s['switchLabel']),
-                         ('https://example.com/ · tested on a phone', 'desktop', 'Now test it on a computer'))
+        self.assertEqual(s['meta'], 'https://example.com/ · tested on a phone')
+        self.assertEqual(s['otherDevices'], [{'device': 'desktop', 'label': 'A computer'}, {'device': 'tablet', 'label': 'A tablet'},
+                                             {'device': 'small-phone', 'label': 'A small phone'}])
         self.assertEqual(s['metrics'][0]['ratingWords'], 'slow')
         self.assertEqual(s['filmstrip'][0]['label'], '300 ms')
         self.assertEqual([t['impact'] for t in s['tips']], ['Could save about 1.8 s', 'Could save about 300 ms', ''])
@@ -99,6 +100,12 @@ class ReportTest(unittest.TestCase):
         s = r.summarize({'lighthouseResult': {'categories': {'performance': {}}, 'audits': {'x': {}}}})
         self.assertEqual((s['field']['metrics'], s['verdict']), ([], 'We could not score this page.'))
         self.assertRegex(s['field']['note'], 'not have enough visitor data')
+
+    def test_device_from_caller_and_no_visitor_data_off_google(self):
+        s = r.summarize({'lighthouseResult': {'categories': {'performance': {}}, 'audits': {'x': {}}}}, 'tablet')
+        self.assertEqual((s['device'], s['meta'].endswith('tested on a tablet')), ('tablet', True))
+        self.assertNotIn('tablet', [d['device'] for d in s['otherDevices']])
+        self.assertRegex(s['field']['note'], 'only with phone and computer')
 
     def test_jump_words(self):
         self.assertEqual([r.jump_words(0.3, x) for x in ('good', 'ok', 'poor', 'none')], ['Hardly at all', 'A little', 'A lot', '0.30'])

@@ -2,14 +2,18 @@
 
 Run: GOOGLE_API_KEY=... python3 app.py   then open http://localhost:8000
 """
+import ipaddress
 import json
 import os
+import signal
 import socket
+import subprocess
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import urlopen
 
 from flask import Flask, Response, jsonify, request
@@ -18,7 +22,16 @@ from report import batch_row, friendly_error, normalize_url, summarize
 
 API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
 TIMEOUT_S = 120
-DEVICES = ('mobile', 'desktop')
+# Google's API only knows phone and computer; these sizes run Lighthouse on this server instead (npm install + Chrome).
+LOCAL_DEVICES = {
+    'tablet': ['--screenEmulation.width=800', '--screenEmulation.height=1280', '--screenEmulation.deviceScaleFactor=2',
+               # Android tablet: no "Mobile" in it, so sites serve their tablet layout.
+               '--emulatedUserAgent=Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'],
+    'small-phone': ['--screenEmulation.width=360', '--screenEmulation.height=640', '--screenEmulation.deviceScaleFactor=2'],
+}
+DEVICES = ('mobile', 'desktop', *LOCAL_DEVICES)
+LOCAL_MAX = 2  # Chromes at once on this server; more would slow each other and skew the numbers
+_local_running = threading.BoundedSemaphore(LOCAL_MAX)
 BATCH_LIMIT = 50
 BATCH_PARALLEL = 3
 
@@ -47,6 +60,7 @@ def load_env(path):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_env(os.path.join(ROOT, '.env'))
 GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '').strip()
+LIGHTHOUSE = os.path.join(ROOT, 'node_modules', '.bin', 'lighthouse')
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'frontend'), static_url_path='')
 app.config['MAX_CONTENT_LENGTH'] = 256 * 1024  # a batch is at most 50 links; refuse huge bodies
@@ -142,6 +156,65 @@ def fetch_test(url, device):
     return data
 
 
+NOT_OPENED = 'We could not open that website. Check the link is right and that the site is online.'
+
+
+def check_public(url):
+    """This server's own Chrome opens the link, so it must not reach this machine or its private network."""
+    # shortcut: a redirect or DNS change after this check can still reach a private address; firewall the server before exposing it.
+    try:
+        addrs = {info[4][0].split('%')[0] for info in socket.getaddrinfo(urlsplit(url).hostname, None)}
+    except (OSError, UnicodeError):
+        raise TestError(NOT_OPENED)
+    if not addrs or not all(ipaddress.ip_address(a).is_global for a in addrs):
+        raise TestError('That link points to a private address. Snappy only tests public websites.', 400)
+
+
+def run_lighthouse(url, device):
+    """Tests on a LOCAL_DEVICES size with Lighthouse here; returns the same shape as Google's answer, without visitor data."""
+    deadline = time.monotonic() + TIMEOUT_S
+    check_public(url)
+    if not os.path.exists(LIGHTHOUSE):
+        raise TestError('Tablet and small-phone tests need Lighthouse on the server. Open README.txt and follow the steps.', 503)
+    if not _local_running.acquire(timeout=TIMEOUT_S / 2):
+        raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'report.json')  # a file, not stdout: Lighthouse can exit before a pipe is flushed
+            try:
+                proc = subprocess.Popen(
+                    [LIGHTHOUSE, url, '--output=json', f'--output-path={out}', '--quiet', '--chrome-flags=--headless=new',
+                     '--only-categories=performance,accessibility,best-practices,seo',
+                     '--form-factor=mobile', '--screenEmulation.mobile', *LOCAL_DEVICES[device]],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            except OSError:  # node missing or Lighthouse not runnable
+                raise TestError('Tablet and small-phone tests need Lighthouse on the server. Open README.txt and follow the steps.', 503)
+            try:
+                _, err = proc.communicate(timeout=max(1, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                proc.send_signal(signal.SIGINT)  # Lighthouse closes its Chrome on Ctrl+C; a kill would leave it running
+                try:
+                    proc.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.communicate()
+                raise TestError('The test took too long. Very slow sites sometimes do this. Please try again.', 504)
+            try:
+                with open(out, encoding='utf-8') as f:
+                    lh = json.load(f, parse_constant=_no_constant)
+            except (OSError, ValueError):
+                lh = None
+    finally:
+        _local_running.release()
+    if not isinstance(lh, dict):
+        if b'No Chrome installations found' in err:
+            raise TestError('Tablet and small-phone tests need Google Chrome on the server.', 503)
+        raise TestError('Something went wrong while testing. Please try again.')
+    if lh.get('runtimeError'):  # the page did not load: bad name, interstitial, server down
+        raise TestError(NOT_OPENED)
+    return {'lighthouseResult': lh}
+
+
 @app.after_request
 def security_headers(res):
     res.headers.setdefault('Content-Security-Policy', CSP)
@@ -161,7 +234,7 @@ def get_report(raw_url, device, ip):
     if not url:
         raise TestError('That does not look like a website link. Try something like yourwebsite.com', 400)
     if device not in DEVICES:
-        raise TestError('Device must be mobile or desktop.', 400)
+        raise TestError('Unknown test device.', 400)
     key = f'{device}|{url}'
     with _guard:
         entry = _key_locks.setdefault(key, [threading.Lock(), 0])
@@ -175,10 +248,11 @@ def get_report(raw_url, device, ip):
                 if not _running.acquire(blocking=False):
                     raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
                 try:
-                    summary = summarize(fetch_test(url, device))
+                    fetch = run_lighthouse if device in LOCAL_DEVICES else fetch_test
+                    summary = summarize(fetch(url, device), device)
                 except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
-                    # Google's answer had an odd shape; Python's own message means nothing to visitors.
-                    raise TestError('Unexpected answer from Google.')
+                    # The answer had an odd shape; Python's own message means nothing to visitors.
+                    raise TestError('The test gave an unexpected answer.')
                 finally:
                     _running.release()
                 store(key, summary)
@@ -213,7 +287,7 @@ def batch():
     body = body if isinstance(body, dict) else {}
     device = body.get('device', 'mobile')
     if device not in DEVICES:
-        return jsonify(error='Device must be mobile or desktop.'), 400
+        return jsonify(error='Unknown test device.'), 400
     lines = str(body.get('urls') or '').split()
     links = list(dict.fromkeys(lines))[:BATCH_LIMIT]  # the server checks each link; bad ones become failed rows
     if not links:

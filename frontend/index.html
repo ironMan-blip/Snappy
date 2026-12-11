@@ -40,6 +40,8 @@
             <legend class="float-left mr-1 text-muted">Test it on</legend>
             <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="device" value="mobile" checked class="m-0 size-4.5 accent-accent"> A phone</label>
             <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="device" value="desktop" class="m-0 size-4.5 accent-accent"> A computer</label>
+            <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="device" value="tablet" class="m-0 size-4.5 accent-accent"> A tablet</label>
+            <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="device" value="small-phone" class="m-0 size-4.5 accent-accent"> A small phone</label>
           </fieldset>
           <p class="mt-4 min-h-[1.5em] data-error:text-error-light" id="status" role="status" aria-live="polite"></p>
           <div class="group mt-3 h-1 overflow-hidden bg-surface-2" id="progress" hidden><span class="block h-full origin-left scale-x-0 bg-accent group-data-run:animate-fill"></span></div>
@@ -61,8 +63,8 @@
             <h2 id="verdict" class="max-w-[18ch] text-[clamp(1.75rem,1.2rem+1.6vw,2.5rem)] leading-[1.1] font-light tracking-display"></h2>
             <p class="mt-3 text-[15px] wrap-anywhere text-muted" id="report-meta"></p>
             <ul class="mt-6 grid gap-2.5 text-[15px]" id="subscores"></ul>
-            <button class="mt-6 min-h-13 cursor-pointer bg-surface-2 px-7 font-medium text-ink transition duration-140 ease-out-expo active:scale-97 enabled:hover:bg-quiet-hover disabled:cursor-progress disabled:opacity-55" type="button" id="switch-device"></button>
-            <button class="mt-6 ml-4 min-h-13 cursor-pointer font-medium text-ink underline underline-offset-[0.25em]" type="button" id="test-another">Test another website</button>
+            <fieldset class="mt-6 flex flex-wrap items-center gap-3" id="switch-devices"><legend class="float-left mr-1 text-muted">Now test it on</legend></fieldset>
+            <button class="mt-6 min-h-13 cursor-pointer font-medium text-ink underline underline-offset-[0.25em]" type="button" id="test-another">Test another website</button>
           </div>
         </div>
         <figure class="m-0 max-w-60 justify-self-start desk:max-w-75 desk:justify-self-end">
@@ -156,6 +158,8 @@
             <legend class="float-left mr-1 text-field-muted">Test them on</legend>
             <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="batch-device" value="mobile" checked class="m-0 size-4.5 accent-accent"> A phone</label>
             <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="batch-device" value="desktop" class="m-0 size-4.5 accent-accent"> A computer</label>
+            <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="batch-device" value="tablet" class="m-0 size-4.5 accent-accent"> A tablet</label>
+            <label class="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="batch-device" value="small-phone" class="m-0 size-4.5 accent-accent"> A small phone</label>
           </fieldset>
           <button class="mt-4.5 min-h-13 cursor-pointer rounded-sm bg-accent px-7 font-medium text-bg transition duration-140 ease-out-expo active:scale-97 enabled:hover:bg-accent-hover disabled:cursor-progress disabled:opacity-55" type="submit" id="batch-button">Test all</button>
         </div>

@@ -12,7 +12,8 @@ Snappy is a small Python (Flask) app. The server calls Google's free on [PageSpe
 
 **Single-page test** (`#test`)
 - Accepts `example.com`, `www.example.com/page` or a full `http(s)://` link. Snappy adds the scheme itself and rejects input that is not a link.
-- Tests on a **mobile** (default) or **desktop** device. After a report, one button re-runs the test on the other device.
+- Tests on a **phone** (default), **computer**, **tablet** (800×1280, Android tablet) or **small phone** (360×640). After a report, one button per other device re-runs the test on it.
+- Phone and computer run on Google's API. Google offers only those two, so tablet and small phone run [Lighthouse](https://github.com/GoogleChrome/lighthouse) on the Snappy server itself (`npm install` and Google Chrome needed, at most 2 at once). These reports have no real-visitor data, and their numbers depend on the server's own connection and CPU.
 - Shows rotating "what is happening" messages and a progress bar while it waits. A test takes 20–60 s. Snappy stops waiting after 120 s.
 - The server keeps results in memory (keyed by `device|url`), so it does not fetch a page twice while it runs.
 
@@ -64,6 +65,8 @@ GOOGLE_API_KEY='AIzaSy...' .venv/bin/python backend/app.py   # then open http://
 
 Set `PORT` to use another port.
 
+For tablet and small-phone tests, also run `npm install` (Node 22+) and have Google Chrome installed. `start.sh` runs `npm install` for you when `npm` is there. Set `CHROME_PATH` if Chrome is not in the usual place.
+
 ---
 
 ## Deploying
@@ -71,6 +74,8 @@ Set `PORT` to use another port.
 Run `app.py` on any host that runs Python (for production, put it behind a WSGI server such as gunicorn: `gunicorn --chdir backend app:app`). Set `GOOGLE_API_KEY` as an environment variable.
 
 The key stays on the server and never reaches the browser.
+
+Tablet and small-phone tests open visitors' links in the server's own Chrome. Snappy refuses links whose host resolves to a private address, but a redirect can still reach one: on a public server, block outgoing traffic to private networks with the firewall.
 
 ---
 
@@ -105,10 +110,10 @@ flowchart LR
     App -- "JSON summary or {error}" --> Browser
 ```
 
-### `GET /api/report?url=…&device=mobile|desktop`
-Returns the summary JSON `{ url, device, otherDevice, switchLabel, meta, fetchTime, score, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, culprits, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link or device, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences and bar percentages are all computed on the server.
+### `GET /api/report?url=…&device=mobile|desktop|tablet|small-phone`
+Returns the summary JSON `{ url, device, otherDevices: [{ device, label }], meta, fetchTime, score, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, culprits, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link or device, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences and bar percentages are all computed on the server.
 
-### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop" }`
+### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop|tablet|small-phone" }`
 Dedupes the lines, keeps the first 50, tests 3 at a time through the same cache and limits as `/api/report`, and streams NDJSON: one `{ status, rows }` line at the start and after each finished test. Rows are `{ input, pending }`, `{ input, error }` or `{ input, score, rating, lcp, tbt, cls }`; the last line is sorted slowest first, failed at the bottom.
 
 ### `report.py` (pure, testable)
@@ -143,7 +148,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 python3 -m unittest discover backend/test
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. Current status: **22/22 passing**. `frontend/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. Current status: **26/26 passing**. `frontend/app.js` has no automated tests.
 
 ---
 
