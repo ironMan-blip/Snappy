@@ -44,18 +44,14 @@
   --animate-rise-2: rise 800ms var(--ease-out-expo) 90ms both;
   --animate-rise-head: rise 700ms var(--ease-out-expo) both;
   --animate-rise-block: rise 700ms var(--ease-out-expo) 120ms both;
-  --animate-shutter: shutter 1100ms cubic-bezier(0.76, 0, 0.24, 1) 150ms both;
-  --animate-settle: settle 1500ms cubic-bezier(0.33, 1, 0.68, 1) 150ms both;
   /* About how long Google usually takes; it slows to a crawl near the end instead of stopping. */
   --animate-fill: fill 40s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
 
   @keyframes rise { from { opacity: 0; translate: 0 24px; } }
-  @keyframes shutter { from { clip-path: polygon(144px 0, 100% 0, 100% 0, 0 0, 0 0, 144px 0); } }
-  @keyframes settle { from { scale: 1.06; } }
   @keyframes fill { to { scale: 0.96 1; } }
 }
 
 @layer base {
-  html { @apply scroll-smooth; }
+  html { @apply scroll-smooth scroll-pt-20; }
   :focus-visible { @apply outline-3 outline-offset-3 outline-accent; }
 }
