@@ -21,6 +21,7 @@ from urllib.request import Request, urlopen
 
 from flask import Flask, Response, jsonify, request
 
+import egress
 from report import batch_row, friendly_error, normalize_url, summarize
 
 API = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
@@ -115,6 +116,7 @@ _key_locks = {}  # "device|url" -> [lock, requests using it], so a second reques
 _guard = threading.Lock()  # guards cache, _key_locks and _recent
 MAX_RUNNING = 8  # Google tests at once across all visitors; a batch uses 3
 _running = threading.BoundedSemaphore(MAX_RUNNING)
+MAX_WAITERS = 4  # requests queued behind one running test of the same link; waiting is free, so more would let one visitor hold every thread
 IP_LIMIT = 100  # new (uncached) tests per visitor per window: a 50-link batch on both devices
 IP_WINDOW_S = 3600
 _recent = {}  # visitor IP -> times of their recent uncached tests
@@ -132,6 +134,12 @@ def cached(key):
 def allow(ip):
     """Counts one uncached test for this visitor; False once they hit IP_LIMIT in IP_WINDOW_S."""
     now = time.monotonic()
+    try:
+        addr = ipaddress.ip_address(ip)
+        if addr.version == 6:  # one IPv6 user holds a whole /64, so count the /64
+            ip = str(addr.ipv4_mapped or ipaddress.ip_network(f'{addr}/64', strict=False))
+    except ValueError:
+        pass
     with _guard:
         if len(_recent) > 10000:  # forget idle visitors so the table stays small
             for k in [k for k, ts in _recent.items() if now - ts[-1] >= IP_WINDOW_S]:
@@ -206,8 +214,8 @@ TOO_LONG = 'The test took too long. Very slow sites sometimes do this. Please tr
 
 
 def check_public(url):
-    """This server's own Chrome opens the link, so it must not reach this machine or its private network."""
-    # shortcut: a redirect or DNS change after this check can still reach a private address; firewall the server before exposing it.
+    """This server's own Chrome opens the link, so it must not reach this machine or its private network.
+    This gives a clear message up front; egress.py enforces it for everything the page loads afterwards."""
     try:
         addrs = {info[4][0].split('%')[0] for info in socket.getaddrinfo(urlsplit(url).hostname, None)}
     except (OSError, UnicodeError):
@@ -229,7 +237,11 @@ def run_lighthouse(url, device):
             out = os.path.join(tmp, 'report.json')  # a file, not stdout: Lighthouse can exit before a pipe is flushed
             try:
                 proc = subprocess.Popen(
-                    [LIGHTHOUSE, url, '--output=json', f'--output-path={out}', '--quiet', '--chrome-flags=--headless=new',
+                    # Chrome's every connection goes through the public-only proxy; <-loopback> stops Chrome sending
+                    # localhost past it, and WebRTC may not use UDP outside the proxy.
+                    [LIGHTHOUSE, url, '--output=json', f'--output-path={out}', '--quiet',
+                     f'--chrome-flags=--headless=new --proxy-server={egress.address()} --proxy-bypass-list=<-loopback> '
+                     '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
                      '--only-categories=performance,accessibility,best-practices,seo',
                      *DEVICE_FLAGS[device]],
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -339,8 +351,13 @@ def get_report(raw_url, device, ip, region=''):
     if region and region not in REGIONS:
         raise TestError('Unknown test location.', 400)
     key = f'{device}|{region}|{url}' if region else f'{device}|{url}'
+    summary = cached(key)  # cache hits never wait, so only waits for a running test count against MAX_WAITERS
+    if summary is not None:
+        return summary
     with _guard:
         entry = _key_locks.setdefault(key, [threading.Lock(), 0])
+        if entry[1] > MAX_WAITERS:
+            raise TestError('Snappy is busy running other tests. Please try again in a minute.', 503)
         entry[1] += 1
     try:
         with entry[0]:

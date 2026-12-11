@@ -62,6 +62,22 @@ class CacheTest(unittest.TestCase):
             self.assertEqual(self.get('c.com').status_code, 429)
         self.assertEqual(f.call_count, 2)
 
+    def test_too_many_waiting_for_one_link_is_busy(self):
+        a._key_locks['mobile|https://example.com/'] = [threading.Lock(), a.MAX_WAITERS + 1]
+        with mock.patch.object(a, 'fetch_test', return_value=PSI) as f:
+            self.assertEqual(self.get().status_code, 503)
+        f.assert_not_called()
+        self.assertEqual(a._key_locks['mobile|https://example.com/'][1], a.MAX_WAITERS + 1)  # not counted
+
+    def test_visitor_limit_counts_ipv6_by_64(self):
+        with mock.patch.object(a, 'IP_LIMIT', 1):
+            self.assertTrue(a.allow('2001:db8::1'))
+            self.assertFalse(a.allow('2001:db8::2'))  # same /64
+            self.assertTrue(a.allow('2001:db8:0:1::1'))
+            self.assertTrue(a.allow('::ffff:1.2.3.4'))  # IPv4 seen through IPv6 counts as itself
+            self.assertTrue(a.allow('::ffff:1.2.3.5'))
+            self.assertFalse(a.allow('1.2.3.4'))
+
     def test_busy_when_all_slots_taken(self):
         with mock.patch.object(a, '_running', threading.BoundedSemaphore(1)):
             a._running.acquire()

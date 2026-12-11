@@ -176,7 +176,9 @@ class ReportTest(unittest.TestCase):
         for bad in ('', 'hello', 'ftp://example.com', 'javascript:alert(1)', 'mailto:a@b.com', None,
                     '.', '.com', 'a..b', 'example.com:0', 'http://user:pw@example.com', 'http://example.com\\@evil.com',
                     '127.0.0.1', 'http://10.0.0.1/', 'http://169.254.169.254/latest', 'ex\x00ample.com',
-                    'example.com/\x7f', 'example.com/' + 'a' * 2048):
+                    'example.com/\x7f', 'example.com/' + 'a' * 2048,
+                    # Browsers read these as 127.0.0.1; this machine's resolver may not (macOS: 0177 -> 177).
+                    '0177.0.0.1', 'http://0x7f.1/', '127.1', 'example.0x10', '8.8.8.8.'):
             self.assertIsNone(r.normalize_url(bad), bad)
 
     def test_friendly_error_and_formatting(self):

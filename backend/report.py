@@ -165,7 +165,9 @@ def normalize_url(raw):
         if not ipaddress.ip_address(host).is_global:  # 127.0.0.1, 10.x, 169.254.x: nothing Google can test
             return None
     except ValueError:
-        pass  # a name, not an IP address
+        # Browsers read a name ending in a number as an IP address ("0177.0.0.1" is 127.0.0.1); Python does not.
+        if re.fullmatch(r'\d+|0x[0-9a-f]*', host.rstrip('.').rsplit('.', 1)[-1]):
+            return None
     url = f"{u.scheme.lower()}://{host}{f':{u.port}' if u.port else ''}{u.path or '/'}"
     if u.query:
         url += '?' + u.query
