@@ -81,15 +81,22 @@ def parse_regions(text):
         base = base.rstrip('/')
         try:
             u = urlsplit(base)
-            u.port  # raises on a bad or out-of-range port, which would fail every test later
+            port = u.port  # raises on a bad or out-of-range port, which would fail every test later
         except ValueError:  # e.g. an unclosed [IPv6
-            u = urlsplit('')
+            u, port = urlsplit(''), None
+        host = u.hostname or ''
+        # Every DNS label non-empty and not starting or ending in '-' (one trailing dot is a valid FQDN); IPv6 has ':'.
+        labels = host.removesuffix('.').split('.')
+        good_host = host and (':' in host or all(l and l[0] != '-' and l[-1] != '-' for l in labels))
         # /api/lighthouse is appended to base, so a query or fragment (even an empty one) would swallow it;
-        # spaces, control characters, user:pass@ and a non-ASCII path make every request fail in http.client.
-        safe = u.hostname and not any(c in base for c in '?#@ ') and base.isprintable() and u.path.isascii() and \
-            (u.scheme == 'https' or (u.scheme == 'http' and u.hostname in ('localhost', '127.0.0.1')))
+        # spaces, control characters, user:pass@, a non-ASCII path and port 0 make every request fail in http.client.
+        safe = good_host and port != 0 and not any(c in base for c in '?#@ ') and base.isprintable() and \
+            u.path.isascii() and (u.scheme == 'https' or (u.scheme == 'http' and host in ('localhost', '127.0.0.1', '::1')))
         if not sep or not name or not safe:
             print(f'Warning: REGIONS entry {part.strip()!r} skipped; write it as Name=https://...', file=sys.stderr)
+            continue
+        if name in regions:
+            print(f'Warning: REGIONS entry {part.strip()!r} skipped; the name {name!r} is already used.', file=sys.stderr)
             continue
         regions[name] = base
     return regions

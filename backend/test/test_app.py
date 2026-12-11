@@ -168,8 +168,12 @@ class CacheTest(unittest.TestCase):
             got = a.parse_regions('Tokyo=https://t.example/, Bad=http://b.example, Here=http://localhost:9000,junk,'
                                   'Empty=https://, Q=https://q.example/?x, V6=https://[::1, Q2=https://q.example?,'
                                   'F=https://f.example#, P=https://p.example:abc, P2=https://p.example:99999,'
-                                  'U=https://u:p@u.example, S=https://s.example/a b, N=https://n.example/é')
-        self.assertEqual(got, {'Tokyo': 'https://t.example', 'Here': 'http://localhost:9000'})
+                                  'U=https://u:p@u.example, S=https://s.example/a b, N=https://n.example/é,'
+                                  'Z=https://z.example:0, D=https://., H=https://-, H2=https://x..example,'
+                                  'H3=https://-x.example, Tokyo=https://other.example, V6L=http://[::1]:9,'
+                                  'FQ=https://fq.example., I=https://exämple.com')
+        self.assertEqual(got, {'Tokyo': 'https://t.example', 'Here': 'http://localhost:9000', 'V6L': 'http://[::1]:9',
+                               'FQ': 'https://fq.example.', 'I': 'https://exämple.com'})
 
     def test_worker_setup_faults_and_redirects_hide_details_and_token(self):
         err = a.HTTPError('u', 404, 'nf', {}, mock.MagicMock())

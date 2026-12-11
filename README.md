@@ -84,7 +84,7 @@ Google always tests from its own computers, so to test from another place you ru
 1. On each remote server (e.g. a small cloud VM in Tokyo): install Snappy with `npm install` and Google Chrome, set `WORKER_TOKEN=<a long random secret>`, and serve it over **https**. The `GOOGLE_API_KEY` is not needed there.
 2. On the main server: set the same `WORKER_TOKEN` and `REGIONS="Tokyo=https://tokyo.example.com,Frankfurt=https://fra.example.com"`.
 
-The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER_TOKEN>` to the worker, then summarizes the answer itself. Entries that are not `https://` (except `http://localhost`) are skipped, because the token travels with each test. Each worker runs at most 2 tests at once (`LOCAL_MAX`). Firewall workers from private networks, as for tablet tests.
+The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER_TOKEN>` to the worker, then summarizes the answer itself. Entries that are not `https://` (except `http://localhost`, `http://127.0.0.1` and `http://[::1]`) are skipped, because the token travels with each test; so are malformed links and a name used twice (the first one is kept). Each worker runs at most 2 tests at once (`LOCAL_MAX`). Firewall workers from private networks, as for tablet tests.
 
 ---
 
