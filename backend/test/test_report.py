@@ -73,7 +73,6 @@ class ReportTest(unittest.TestCase):
         self.assertEqual((m['Main content appears']['value'], m['Main content appears']['rating']), ('4.2 s', 'poor'))
         self.assertEqual(m['Things jump around']['value'], 'Hardly at all')
         self.assertEqual(m['Server answers in']['rating'], 'ok')
-        self.assertFalse(s['field']['wholeSite'])
         self.assertEqual([x['value'] for x in s['field']['metrics']], ['3.1 s', 'Hardly at all'])
         self.assertRegex(s['field']['note'], 'visited this page')
 
@@ -117,9 +116,9 @@ class ReportTest(unittest.TestCase):
 
     def test_tips(self):
         tips = self.s['tips']
-        self.assertEqual([t['id'] for t in tips], ['render-blocking-insight', 'unused-javascript', 'some-new-check'])
+        self.assertEqual(len(tips), 3)  # passing and informative checks dropped; sorted by savings
         self.assertRegex(tips[0]['plain'], 'stop the page from showing')
-        self.assertEqual(tips[0]['detail'], 'Fix it. Learn more')
+        self.assertEqual(tips[1]['technical'], 'Reduce unused JS. ')
         self.assertEqual(tips[2]['plain'], 'A brand new check')
 
     def test_only_safe_images(self):
@@ -131,7 +130,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(s['culprits'][0]['nodes'], [{'label': 'Hero photo', 'snippet': '<img src="a.jpg">'}])
         self.assertEqual(s['culprits'][1]['nodes'][0]['label'], 'Banner')
         self.assertEqual([w['label'] for w in s['weight']], ['Image', 'Script'])
-        self.assertEqual((s['totalBytes'], s['totalRequests']), (3000, 5))
+        self.assertEqual(s['weightNote'], '3 KB in 5 files. Under 2 MB is good for phones.')
         self.assertEqual([q['url'] for q in s['requests']], ['https://example.com/', 'https://example.com/b.js'])
         self.assertEqual([t['name'] for t in s['thirdParties']], ['Old shape', 'Google Analytics'])
 
@@ -152,13 +151,13 @@ class ReportTest(unittest.TestCase):
         }}
         s = r.summarize(psi)
         self.assertEqual([c['nodes'] for c in s['culprits']], [[{'label': 'Hero', 'snippet': '<img src="h.jpg">'}]])
-        self.assertEqual(s['thirdParties'][0], {'name': 'Ads', 'bytes': 900, 'blocking': 97.5, 'size': '1 KB', 'blockingTime': '98 ms'})
+        self.assertEqual(s['thirdParties'][0], {'name': 'Ads', 'size': '1 KB', 'blockingTime': '98 ms'})
 
     def test_total_without_counts_falls_back_to_sum(self):
         psi = {'lighthouseResult': {'categories': {'performance': {}}, 'audits': {'resource-summary': {'details': {'items': [
             {'resourceType': 'total'}, {'resourceType': 'image', 'label': 'Image', 'requestCount': 2, 'transferSize': 700}]}}}}}
         s = r.summarize(psi)
-        self.assertEqual((s['totalBytes'], s['totalRequests']), (700, 2))
+        self.assertEqual(s['weightNote'], '1 KB in 2 files. Under 2 MB is good for phones.')
 
     def test_rejects_broken_answer(self):
         with self.assertRaisesRegex(ValueError, 'Unexpected answer'):

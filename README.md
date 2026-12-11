@@ -127,7 +127,7 @@ flowchart LR
 ```
 
 ### `GET /api/report?url=…&device=mobile|desktop|tablet|small-phone[&region=Name]`
-`region` is optional and must be a name from `REGIONS`; then the test runs on that worker and `meta` ends with "from Name". Returns the summary JSON `{ url, device, otherDevices: [{ device, label }], meta, fetchTime, score, scoreLabel, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, tipsNote, culprits, culpritsNote, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, timelineNote, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link, device or region, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences, bar percentages, the `?` for a missing score and the empty-state notes (`tipsNote`, `culpritsNote`, `timelineNote`, `''` when the list has items) are all computed on the server.
+`region` is optional and must be a name from `REGIONS`; then the test runs on that worker and `meta` ends with "from Name". Returns the summary JSON `{ url, device, otherDevices: [{ device, label }], meta, fetchTime, score, scoreLabel, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, tipsNote, culprits, culpritsNote, weight, weightNote, requests, timelineEnd, timelineNote, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link, device or region, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences, bar percentages, the `?` for a missing score and the empty-state notes (`tipsNote`, `culpritsNote`, `timelineNote`, `''` when the list has items) are all computed on the server.
 
 ### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop|tablet|small-phone", "region": "optional name" }`
 Dedupes the lines, keeps the first 50, tests 3 at a time through the same cache and limits as `/api/report`, and streams NDJSON: one `{ status, rows }` line at the start and after each finished test. Rows are `{ input, pending }`, `{ input, error }` or `{ input, score, scoreLabel, rating, lcp, tbt, cls }`; the last line is sorted slowest first, failed at the bottom.
@@ -171,7 +171,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 .venv/bin/python -m unittest discover backend/test   # needs Flask, so use the venv
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits, the batch stream, region tests and the worker token; `test_egress.py` covers the public-only proxy. Current status: **43/43 passing**. `frontend/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits, the batch stream, region tests and the worker token; `test_egress.py` covers the public-only proxy. Current status: **44/44 passing**. `frontend/app.js` has no automated tests.
 
 ---
 

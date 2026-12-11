@@ -288,7 +288,6 @@ def summarize(psi, device=None, region=None):
     whole_site = bool(field_metrics) and (exp is psi.get('originLoadingExperience') or bool(exp.get('origin_fallback')))
     field = {
         'metrics': field_metrics,
-        'wholeSite': whole_site,
         'note': ('This page alone has too few visitors, so this is your whole website, from Chrome users over the last 28 days.'
                  if whole_site else
                  'From Chrome users who visited this page over the last 28 days. This is what people really experienced.'
@@ -310,69 +309,63 @@ def summarize(psi, device=None, region=None):
         # Drop Lighthouse's markdown "[Learn more](link)" text; the rest is kept for the curious.
         detail = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', str(a.get('description') or '')).strip()
         savings = _tip_savings(a)
-        tips.append({
-            'id': a.get('id'),
+        tips.append((-savings, a['score'], {
             'plain': PLAIN_TIPS.get(a.get('id')) or a['title'],
-            'title': a['title'],
-            'detail': detail,
             'technical': f"{a['title']}. {detail}",
-            'savings': savings,
             'impact': _tip_impact(savings, a.get('displayValue') or ''),
-            'score': a['score'],
-        })
-    tips = sorted(tips, key=lambda t: (-t['savings'], t['score']))[:8]
+        }))
+    tips = [t for *_, t in sorted(tips, key=lambda t: t[:2])[:8]]  # biggest savings first
 
     def items(key):
         return ((audits.get(key) or {}).get('details') or {}).get('items') or []
 
     summary = items('resource-summary')
-    weight = sorted(
-        ({'label': r.get('label'), 'count': r['requestCount'], 'bytes': r.get('transferSize') or 0}
+    kinds = sorted(
+        ((r.get('transferSize') or 0, r['requestCount'], r.get('label'))
          for r in summary if r.get('resourceType') != 'total' and (r.get('requestCount') or 0) > 0),
-        key=lambda w: -w['bytes'])
+        key=lambda k: -k[0])
     total = next((r for r in summary if r.get('resourceType') == 'total'), None)
-    max_bytes = max([1] + [w['bytes'] for w in weight])
-    for w in weight:
-        w['percent'] = round(w['bytes'] / max_bytes * 100, 2)
-        w['detail'] = f"{format_bytes(w['bytes'])} · {w['count']} {'file' if w['count'] == 1 else 'files'}"
-    total_bytes = (total or {}).get('transferSize') or sum(w['bytes'] for w in weight)
-    total_requests = (total or {}).get('requestCount') or sum(w['count'] for w in weight)
+    max_bytes = max([1] + [b for b, _, _ in kinds])
+    weight = [{'label': label, 'percent': round(b / max_bytes * 100, 2),
+               'detail': f"{format_bytes(b)} · {n} {'file' if n == 1 else 'files'}"} for b, n, label in kinds]
+    total_bytes = (total or {}).get('transferSize') or sum(b for b, _, _ in kinds)
+    total_requests = (total or {}).get('requestCount') or sum(n for _, n, _ in kinds)
 
-    requests = [
-        {'url': r.get('url'), 'type': r.get('resourceType') or 'Other', 'start': r['networkRequestTime'],
-         'end': r['networkEndTime'], 'bytes': r.get('transferSize') or 0}
-        for r in sorted(
-            (r for r in items('network-requests')
-             if r.get('networkRequestTime') is not None and r.get('networkEndTime') is not None),
-            key=lambda r: r['networkRequestTime'])[:30]
-    ]
-    end = max([1] + [q['end'] for q in requests])  # never divide by 0
-    for q in requests:
-        q['name'] = _request_name(str(q['url'] or ''))
-        q['left'] = round(q['start'] / end * 100, 2)
-        q['width'] = round(max(0.5, (q['end'] - q['start']) / end * 100), 2)
-        q['duration'] = format_ms(q['end'] - q['start'])
-        q['kind'] = q['type'].lower()  # picks the bar colour
+    timed = sorted(
+        (r for r in items('network-requests') if r.get('networkRequestTime') is not None and r.get('networkEndTime') is not None),
+        key=lambda r: r['networkRequestTime'])[:30]
+    end = max([1] + [r['networkEndTime'] for r in timed])  # never divide by 0
+    requests = []
+    for r in timed:
+        start, took, kind = r['networkRequestTime'], r['networkEndTime'] - r['networkRequestTime'], r.get('resourceType') or 'Other'
+        requests.append({
+            'url': r.get('url'),
+            'name': _request_name(str(r.get('url') or '')),
+            'type': kind,
+            'kind': kind.lower(),  # picks the bar colour
+            'left': round(start / end * 100, 2),
+            'width': round(max(0.5, took / end * 100), 2),
+            'duration': format_ms(took),
+        })
 
     def entity_name(e):
         if isinstance(e, str):
             return e
         return (e or {}).get('text') or 'Unknown'
 
-    third_parties = sorted(
+    parties = sorted(
         # Lighthouse 13 replaced third-party-summary (blockingTime) with third-parties-insight (mainThreadTime).
-        ({'name': entity_name(t.get('entity')), 'bytes': t.get('transferSize') or 0,
-          'blocking': t.get('blockingTime') or t.get('mainThreadTime') or 0}
+        ((t.get('transferSize') or 0, entity_name(t.get('entity')), t.get('blockingTime') or t.get('mainThreadTime') or 0)
          for t in items('third-party-summary') or items('third-parties-insight')),
-        key=lambda t: -t['bytes'])[:10]
-    for t in third_parties:
-        t['size'] = format_bytes(t['bytes'])
-        t['blockingTime'] = format_ms(t['blocking'])
+        key=lambda p: -p[0])[:10]
+    third_parties = [{'name': name, 'size': format_bytes(b), 'blockingTime': format_ms(ms)} for b, name, ms in parties]
 
-    filmstrip = [{'time': f.get('timing'), 'label': format_ms(f.get('timing')), 'src': _safe_image(f.get('data'))}
-                 for f in items('screenshot-thumbnails')]
-    for f in filmstrip:
-        f['alt'] = f"Screen at {f['label']}"
+    filmstrip = []
+    for f in items('screenshot-thumbnails'):
+        src = _safe_image(f.get('data'))
+        if src:
+            label = format_ms(f.get('timing'))
+            filmstrip.append({'label': label, 'alt': f'Screen at {label}', 'src': src})
 
     lcp_nodes = _first_nodes(audits, ['largest-contentful-paint-element', 'lcp-breakdown-insight', 'lcp-discovery-insight'], 1)
     shift_nodes = _first_nodes(audits, ['layout-shifts', 'layout-shift-elements', 'cls-culprits-insight'], 5)
@@ -400,7 +393,7 @@ def summarize(psi, device=None, region=None):
                       for s in SUBSCORES if (cats.get(s['id']) or {}).get('score') is not None],
         'metrics': metrics,
         'field': field,
-        'filmstrip': [f for f in filmstrip if f['src']],
+        'filmstrip': filmstrip,
         'finalShot': _safe_image(((audits.get('final-screenshot') or {}).get('details') or {}).get('data')),
         'tips': tips,
         'tipsNote': '' if tips else 'Nothing major to fix. Nice work.',
@@ -408,8 +401,6 @@ def summarize(psi, device=None, region=None):
         'culpritsNote': '' if culprits else 'No single piece stands out. Good.',
         'weight': weight,
         'weightNote': f'{format_bytes(total_bytes)} in {total_requests} files. Under 2 MB is good for phones.',
-        'totalBytes': total_bytes,
-        'totalRequests': total_requests,
         'requests': requests,
         'timelineEnd': f'0 s to {format_ms(end)}',
         'timelineNote': '' if requests else 'No timeline available for this test.',
