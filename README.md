@@ -16,7 +16,7 @@ Snappy is a small Python (Flask) app. The server calls Google's free on [PageSpe
 - Phone and computer run on Google's API. Google offers only those two, so tablet and small phone run [Lighthouse](https://github.com/GoogleChrome/lighthouse) on the Snappy server itself (`npm install` and Google Chrome needed, at most 2 at once). These reports have no real-visitor data, and their numbers depend on the server's own connection and CPU.
 - **Test locations** (optional): pick where the test runs from, e.g. Tokyo or Frankfurt. Each location is another copy of Snappy (a *worker*) on a server in that place; it runs Lighthouse there for any device. Region reports have no real-visitor data. The picker shows only when the server has `REGIONS` set (see *Test locations* below).
 - Shows rotating "what is happening" messages and a progress bar while it waits. A test takes 20–60 s. Snappy stops waiting after 120 s.
-- The server keeps results in memory (keyed by `device|url`, or `device|region|url`), for up to 1 hour (at most 500 reports, oldest dropped first), so it does not test a page twice in that time. Each visitor may start 100 new tests an hour.
+- The server keeps results in memory (keyed by `device|url`, or `device|region|url`), for up to 1 hour (at most 500 reports, oldest dropped first), so it does not test a page twice in that time. Each visitor (an IPv4 address, or an IPv6 /56) may start 100 new tests an hour and run 2 batch tests at once.
 
 **Report** (`#report`)
 | Section | What it shows |
@@ -72,11 +72,15 @@ For tablet and small-phone tests, also run `npm install` (Node 22+) and have Goo
 
 ## Deploying
 
-Run `app.py` on any host that runs Python (for production, put it behind a WSGI server such as gunicorn: `gunicorn --chdir backend app:app`). Set `GOOGLE_API_KEY` as an environment variable.
+Run `app.py` on any host that runs Python (for production, put it behind a WSGI server such as gunicorn: `gunicorn --chdir backend --workers 1 --threads 64 app:app`). Set `GOOGLE_API_KEY` as an environment variable.
+
+Keep **one** worker process: the report cache and every limit (tests at once, tests per visitor, batches per visitor) live in that process's memory, so N workers would allow N times as much. Use threads for more visitors at once; a batch test keeps its connection open until every link is tested.
+
+Behind a reverse proxy (nginx, a load balancer), set `TRUSTED_PROXIES` to the number of proxies in front of Snappy, usually `1`. Otherwise every visitor arrives from the proxy's address and shares one hourly allowance. Leave it unset when visitors connect directly, or they could fake their address with an `X-Forwarded-For` header.
 
 The key stays on the server and never reaches the browser.
 
-Tablet and small-phone tests open visitors' links in the server's own Chrome. Snappy refuses links whose host resolves to a private address, but a redirect can still reach one: on a public server, block outgoing traffic to private networks with the firewall.
+Tablet and small-phone tests open visitors' links in the server's own Chrome. Every connection that Chrome makes (redirects, frames and files included) goes through a proxy in `egress.py` that refuses private addresses, including NAT64 and 6to4 addresses that wrap one. On a public server, also block outgoing traffic to private networks with the firewall, as a second layer.
 
 ### Test locations (optional)
 Google always tests from its own computers, so to test from another place you run Snappy there too:

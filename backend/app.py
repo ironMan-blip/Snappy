@@ -11,8 +11,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from flask import Flask, Response, jsonify, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import REGIONS, ROOT, WORKER_TOKEN
+from config import REGIONS, ROOT, TRUSTED_PROXIES, WORKER_TOKEN
 from report import batch_row, normalize_url, summarize
 from runners import BUSY, DEVICES, LOCAL_DEVICES, TestError, fetch_remote, fetch_test, run_lighthouse
 
@@ -23,6 +24,8 @@ BATCH_RETRY_S = 5
 
 app = Flask(__name__, static_folder=os.path.join(ROOT, 'frontend'), static_url_path='')
 app.config['MAX_CONTENT_LENGTH'] = 256 * 1024  # a batch is at most 50 links; refuse huge bodies
+if TRUSTED_PROXIES:  # behind a proxy remote_addr is the proxy, so every visitor would share one limit
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=TRUSTED_PROXIES)
 CACHE_MAX = 500  # reports kept; the oldest goes first
 CACHE_TTL_S = 3600  # after this a site is tested again, so fixes show up
 cache = {}  # "device|url" -> (time, summary), oldest first, so switching back is instant
@@ -36,7 +39,11 @@ _running = threading.BoundedSemaphore(MAX_RUNNING)
 MAX_WAITERS = 4  # requests queued behind one running test of the same link; waiting is free, so more would let one visitor hold every thread
 IP_LIMIT = 100  # new (uncached) tests per visitor per window: a 50-link batch on both devices
 IP_WINDOW_S = 3600
-_recent = {}  # visitor IP -> times of their recent uncached tests
+_recent = {}  # visitor() -> times of their recent uncached tests
+# Batches one visitor may stream at once. Waiting while Snappy is busy costs no tests, so without this one visitor
+# could open hundreds of batches, each holding 3 threads for up to BATCH_WAIT_S per link.
+BATCH_OPEN_MAX = 2
+_open_batches = {}  # visitor() -> batches streaming now
 CSP = ("default-src 'self'; script-src 'self'; "
        "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; "
        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
@@ -48,15 +55,22 @@ def cached(key):
         return hit[1] if hit and time.monotonic() - hit[0] < CACHE_TTL_S else None
 
 
+def visitor(ip):
+    """The key a visitor's limits count under: their IPv4 address, or their IPv6 /56. Homes and servers get a whole
+    /56 or /48, so counting each /64 would give one visitor 256 or more allowances."""
+    try:
+        addr = ipaddress.ip_address(ip)
+        if addr.version == 6:
+            return str(addr.ipv4_mapped or ipaddress.ip_network(f'{addr}/56', strict=False))
+    except ValueError:
+        pass
+    return ip
+
+
 def allow(ip):
     """Counts one uncached test for this visitor; False once they hit IP_LIMIT in IP_WINDOW_S."""
     now = time.monotonic()
-    try:
-        addr = ipaddress.ip_address(ip)
-        if addr.version == 6:  # one IPv6 user holds a whole /64, so count the /64
-            ip = str(addr.ipv4_mapped or ipaddress.ip_network(f'{addr}/64', strict=False))
-    except ValueError:
-        pass
+    ip = visitor(ip)
     with _guard:
         if len(_recent) > 10000:  # forget idle visitors so the table stays small
             for k in [k for k, ts in _recent.items() if now - ts[-1] >= IP_WINDOW_S]:
@@ -172,7 +186,6 @@ def get_report(raw_url, device, ip, region=''):
 @app.get('/api/report')
 def report():
     try:
-        # shortcut: remote_addr is the proxy's address behind a reverse proxy; use ProxyFix there.
         return jsonify(get_report(request.args.get('url'), request.args.get('device', 'mobile'), request.remote_addr,
                                   request.args.get('region', '')))
     except TestError as err:
@@ -204,7 +217,20 @@ def batch():
         return jsonify(error='Paste at least one website link, like yourwebsite.com'), 400
     skipped = len(lines) - len(links)
     ip = request.remote_addr
+    who = visitor(ip)
+    with _guard:
+        if _open_batches.get(who, 0) >= BATCH_OPEN_MAX:
+            return jsonify(error='Your other batch tests are still running. Wait for them to finish, then try again.'), 429
+        _open_batches[who] = _open_batches.get(who, 0) + 1
     gone = threading.Event()  # set when the visitor leaves, so waiting rows stop
+
+    def closed():
+        # The server calls this once the response ends or the visitor leaves, even before the stream started.
+        gone.set()
+        with _guard:
+            _open_batches[who] -= 1
+            if not _open_batches[who]:
+                del _open_batches[who]
 
     def run(link):
         deadline = time.monotonic() + BATCH_WAIT_S
@@ -238,7 +264,9 @@ def batch():
             gone.set()
             pool.shutdown(wait=False, cancel_futures=True)  # visitor left: skip the tests not started yet
 
-    return Response(stream(), mimetype='application/x-ndjson')
+    res = Response(stream(), mimetype='application/x-ndjson')
+    res.call_on_close(closed)
+    return res
 
 
 if __name__ == '__main__':

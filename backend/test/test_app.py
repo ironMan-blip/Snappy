@@ -20,6 +20,7 @@ class CacheTest(unittest.TestCase):
         a.cache.clear()
         a._key_locks.clear()
         a._recent.clear()
+        a._open_batches.clear()
         self.client = a.app.test_client()
 
     def get(self, url='example.com'):
@@ -71,11 +72,12 @@ class CacheTest(unittest.TestCase):
         f.assert_not_called()
         self.assertEqual(a._key_locks['mobile|https://example.com/'][1], a.MAX_WAITERS + 1)  # not counted
 
-    def test_visitor_limit_counts_ipv6_by_64(self):
+    def test_visitor_limit_counts_ipv6_by_56(self):
         with mock.patch.object(a, 'IP_LIMIT', 1):
             self.assertTrue(a.allow('2001:db8::1'))
             self.assertFalse(a.allow('2001:db8::2'))  # same /64
-            self.assertTrue(a.allow('2001:db8:0:1::1'))
+            self.assertFalse(a.allow('2001:db8:0:ff::1'))  # another /64 in the same /56
+            self.assertTrue(a.allow('2001:db8:0:100::1'))
             self.assertTrue(a.allow('::ffff:1.2.3.4'))  # IPv4 seen through IPv6 counts as itself
             self.assertTrue(a.allow('::ffff:1.2.3.5'))
             self.assertFalse(a.allow('1.2.3.4'))
@@ -150,6 +152,17 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(last['status'], '3 of 3 tested · 2 lines skipped (repeats or over 3)')
         self.assertEqual([(r['input'], r.get('score')) for r in last['rows']], [('slow.com', 20), ('fast.com', 95), ('not-a-link', None)])
         self.assertIn('does not look like a website link', last['rows'][2]['error'])
+
+    def test_batch_open_at_once_is_capped_per_visitor(self):
+        with mock.patch.object(a, 'fetch_test', return_value=PSI):
+            open_ = [self.client.post('/api/batch', json={'urls': 'a.com'}, buffered=False) for _ in range(a.BATCH_OPEN_MAX)]
+            self.assertTrue(all(res.status_code == 200 for res in open_))
+            self.assertEqual(self.client.post('/api/batch', json={'urls': 'a.com'}).status_code, 429)
+            open_[0].close()  # visitor left or the batch ended: the slot is free again
+            open_[0] = self.client.post('/api/batch', json={'urls': 'a.com'})
+            self.assertEqual(open_[0].status_code, 200)
+            [res.close() for res in open_]
+        self.assertEqual(a._open_batches, {})
 
     def test_batch_rejects_empty_and_bad_device(self):
         self.assertEqual(self.client.post('/api/batch', json={'urls': '  '}).status_code, 400)

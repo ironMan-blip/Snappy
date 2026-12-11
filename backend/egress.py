@@ -13,6 +13,22 @@ from urllib.parse import urlsplit
 HEAD_MAX = 64 * 1024
 IDLE_S = 60
 _HOP = (b'connection', b'proxy-connection', b'keep-alive')
+_NAT64 = ipaddress.ip_network('64:ff9b::/96')
+_NAT64_LOCAL = ipaddress.ip_network('64:ff9b:1::/48')
+
+
+def is_public(ip):
+    """True for a public address. NAT64 and 6to4 addresses carry an IPv4 address that a gateway connects to,
+    and Python calls them global even when that IPv4 address is 127.0.0.1 or 10.x, so judge the IPv4 address."""
+    addr = ipaddress.ip_address(ip.split('%')[0])
+    if addr.version == 6:
+        if addr in _NAT64_LOCAL:
+            return False  # its IPv4 address can sit anywhere inside, so it cannot be checked
+        if addr in _NAT64:
+            addr = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+        elif addr.sixtofour:
+            addr = addr.sixtofour
+    return addr.is_global
 
 
 def public_address(host, port):
@@ -20,7 +36,7 @@ def public_address(host, port):
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
         ips = [info[4][0].split('%')[0] for info in infos]
-        if ips and all(ipaddress.ip_address(ip).is_global for ip in ips):
+        if ips and all(is_public(ip) for ip in ips):
             return ips[0], port
     except (OSError, UnicodeError, ValueError):
         pass

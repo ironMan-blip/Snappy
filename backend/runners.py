@@ -1,7 +1,6 @@
 """The three ways to run one test: Google's API, Lighthouse on this server, or a Snappy worker in another region.
 Each returns Google's answer shape ({'lighthouseResult': ...}) or raises TestError with a plain-English message.
 """
-import ipaddress
 import json
 import os
 import signal
@@ -99,7 +98,7 @@ def check_public(url):
         addrs = {info[4][0].split('%')[0] for info in socket.getaddrinfo(urlsplit(url).hostname, None)}
     except (OSError, UnicodeError):
         raise TestError(NOT_OPENED)
-    if not addrs or not all(ipaddress.ip_address(a).is_global for a in addrs):
+    if not addrs or not all(egress.is_public(a) for a in addrs):
         raise TestError('That link points to a private address. Snappy only tests public websites.', 400)
 
 

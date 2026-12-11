@@ -56,6 +56,13 @@ def parse_regions(text):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_env(os.path.join(ROOT, '.env'))
 GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '').strip()
+# How many reverse proxies (nginx, a load balancer) sit in front of this server. Their X-Forwarded-For then names
+# the visitor for per-visitor limits. Keep 0 when visitors connect directly, or they could fake their address.
+try:
+    TRUSTED_PROXIES = max(0, int(os.environ.get('TRUSTED_PROXIES') or 0))
+except ValueError:
+    TRUSTED_PROXIES = 0
+    print('Warning: TRUSTED_PROXIES must be a number like 1; ignored.', file=sys.stderr)
 LIGHTHOUSE = os.path.join(ROOT, 'node_modules', '.bin', 'lighthouse')
 # Region tests: this server sends them to other Snappy copies (workers) that share WORKER_TOKEN.
 WORKER_TOKEN = os.environ.get('WORKER_TOKEN', '').strip()

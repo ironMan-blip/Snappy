@@ -42,10 +42,14 @@ class EgressTest(unittest.TestCase):
             self.assertEqual(egress.public_address('example.com', 443), ('93.184.215.14', 443))
         with answer('93.184.215.14', '10.0.0.1'):
             self.assertIsNone(egress.public_address('example.com', 443))
-        for private in ('127.0.0.1', '169.254.169.254', '::1', '::ffff:127.0.0.1', '192.168.1.1'):
+        for private in ('127.0.0.1', '169.254.169.254', '::1', '::ffff:127.0.0.1', '192.168.1.1',
+                        '64:ff9b::7f00:1', '64:ff9b::a00:5', '64:ff9b:1::1', '2002:7f00:1::', '2002:a9fe:a9fe::1'):
             with answer(private):
                 self.assertIsNone(egress.public_address('x.example', 80), private)
         self.assertIsNone(egress.public_address('localhost', 80))
+        for public in ('64:ff9b::5db8:d70e', '2002:5db8:d70e::1', '2606:4700::1111'):  # NAT64, 6to4 of a public IPv4
+            with answer(public):
+                self.assertIsNotNone(egress.public_address('x.example', 80), public)
 
     def test_private_destinations_refused(self):
         for raw in (b'CONNECT 127.0.0.1:443 HTTP/1.1\r\nHost: 127.0.0.1:443\r\n\r\n',
