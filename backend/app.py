@@ -185,7 +185,8 @@ def batch():
     region = body.get('region') or ''
     if region and (not isinstance(region, str) or region not in REGIONS):
         return jsonify(error='Unknown test location.'), 400
-    lines = str(body.get('urls') or '').split()
+    urls = body.get('urls')
+    lines = urls.split() if isinstance(urls, str) else []  # a list or number would turn into junk rows like "['a.com',"
     links = list(dict.fromkeys(lines))[:BATCH_LIMIT]  # the server checks each link; bad ones become failed rows
     if not links:
         return jsonify(error='Paste at least one website link, like yourwebsite.com'), 400

@@ -120,6 +120,7 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(self.client.post('/api/batch', json={'urls': '  '}).status_code, 400)
         self.assertEqual(self.client.post('/api/batch', json={'urls': 'a.com', 'device': 'tv'}).status_code, 400)
         self.assertEqual(self.client.post('/api/batch', data='x').status_code, 400)
+        self.assertEqual(self.client.post('/api/batch', json={'urls': ['a.com']}).status_code, 400)
 
     def test_local_devices_run_lighthouse_not_google(self):
         with mock.patch.object(a, 'run_lighthouse', return_value=PSI) as lh, mock.patch.object(a, 'fetch_test') as g:
