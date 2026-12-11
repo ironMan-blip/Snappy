@@ -132,6 +132,42 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(a._local_running.acquire(blocking=False))  # slot given back
         a._local_running.release()
 
+    def test_region_test_runs_on_worker_and_is_cached_apart(self):
+        with mock.patch.dict(a.REGIONS, {'Tokyo': 'https://tokyo.example'}), \
+                mock.patch.object(a, 'fetch_remote', return_value=PSI) as remote, mock.patch.object(a, 'fetch_test', return_value=PSI) as g:
+            res = self.client.get('/api/report', query_string={'url': 'example.com', 'device': 'mobile', 'region': 'Tokyo'})
+            self.get()
+            bad = self.client.get('/api/report', query_string={'url': 'example.com', 'region': 'Mars'})
+            batch = self.client.post('/api/batch', json={'urls': 'a.com', 'region': ['Tokyo']})
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.get_json()['meta'].endswith('tested on a phone from Tokyo'))
+        self.assertIn('other locations', res.get_json()['field']['note'])
+        remote.assert_called_once_with('https://example.com/', 'mobile', 'Tokyo')
+        g.assert_called_once()  # the plain test is not served from the Tokyo cache
+        self.assertEqual((bad.status_code, batch.status_code), (400, 400))
+
+    def test_worker_needs_token(self):
+        with mock.patch.object(a, 'WORKER_TOKEN', ''):
+            self.assertEqual(self.client.post('/api/lighthouse', json={}).status_code, 404)
+        with mock.patch.object(a, 'WORKER_TOKEN', 's3cret'), mock.patch.object(a, 'run_lighthouse', return_value=PSI) as lh:
+            no = self.client.post('/api/lighthouse', json={'url': 'a.com', 'device': 'desktop'}, headers={'Authorization': 'Bearer nope'})
+            ok = self.client.post('/api/lighthouse', json={'url': 'a.com', 'device': 'desktop'}, headers={'Authorization': 'Bearer s3cret'})
+        self.assertEqual((no.status_code, ok.status_code, ok.get_json()), (403, 200, PSI))
+        lh.assert_called_once_with('https://a.com/', 'desktop')
+
+    def test_worker_error_reaches_visitor(self):
+        err = a.HTTPError('u', 503, 'busy', {}, mock.MagicMock())
+        err.read = lambda *x: b'{"error": "Snappy is busy."}'
+        with mock.patch.dict(a.REGIONS, {'Tokyo': 'https://tokyo.example'}), mock.patch.object(a, 'urlopen', side_effect=err), \
+                self.assertRaisesRegex(a.TestError, 'busy') as caught:
+            a.fetch_remote('https://a.com/', 'mobile', 'Tokyo')
+        self.assertEqual(caught.exception.status, 503)
+
+    def test_parse_regions_keeps_only_safe_urls(self):
+        with mock.patch('sys.stderr'):
+            got = a.parse_regions('Tokyo=https://t.example/, Bad=http://b.example, Here=http://localhost:9000,junk,')
+        self.assertEqual(got, {'Tokyo': 'https://t.example', 'Here': 'http://localhost:9000'})
+
     def test_security_headers(self):
         res = self.client.get('/')
         self.assertIn("frame-ancestors 'none'", res.headers['Content-Security-Policy'])

@@ -240,7 +240,7 @@ def _tip_savings(audit):
     return (m.get('LCP') or 0) + (m.get('FCP') or 0) + (m.get('TBT') or 0)
 
 
-def summarize(psi, device=None):
+def summarize(psi, device=None, region=None):
     lh = psi.get('lighthouseResult') if isinstance(psi, dict) else None
     if not isinstance(lh, dict) or not isinstance(lh.get('audits'), dict) or not isinstance(lh.get('categories'), dict) \
             or not lh['audits'] or not lh['categories']:
@@ -289,6 +289,8 @@ def summarize(psi, device=None):
                  if whole_site else
                  'From Chrome users who visited this page over the last 28 days. This is what people really experienced.'
                  if field_metrics else
+                 'Google shares real-visitor numbers only with tests from its own computers, not with tests from other locations.'
+                 if region else
                  'Google shares real-visitor numbers only with phone and computer tests.'
                  if device not in (None, *FIELD_DEVICES) else
                  'Google does not have enough visitor data for this site yet. That is normal for smaller sites; the test numbers above still apply.'),
@@ -381,7 +383,7 @@ def summarize(psi, device=None):
         'url': url,
         'device': device,
         'otherDevices': [{'device': d, 'label': w[0].upper() + w[1:]} for d, w in DEVICE_WORDS.items() if d != device],
-        'meta': f'{url} · tested on {DEVICE_WORDS[device]}',
+        'meta': f'{url} · tested on {DEVICE_WORDS[device]}' + (f' from {region}' if region else ''),
         'fetchTime': lh.get('fetchTime') or psi.get('analysisUTCTimestamp'),
         'score': score,
         'rating': rating,

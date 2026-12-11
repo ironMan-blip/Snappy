@@ -37,6 +37,15 @@ Tablet and small-phone tests run on your own computer instead of Google. They ne
 Node.js (https://nodejs.org) and Google Chrome installed; ./start.sh sets up the rest.
 Phone and computer tests work without them.
 
+OPTIONAL: TEST FROM OTHER PLACES
+Want to see how fast your site is from, say, Tokyo? Run a second copy of Snappy on a
+server in Tokyo, with WORKER_TOKEN=some-long-secret in its .env. Then add to this
+folder's .env the same WORKER_TOKEN line and:
+
+     REGIONS=Tokyo=https://your-tokyo-server.example.com
+
+A "Test it from" choice then appears on the page. README.md has the details.
+
 Your key stays on your computer (or server). Visitors never see it.
 Free limit: about 25,000 tests a day, far more than you need.
 

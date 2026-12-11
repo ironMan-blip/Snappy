@@ -34,10 +34,10 @@ function el(tag, className, text) {
 }
 
 // Returns the plain-English summary; the server validates the link, calls Google and caches.
-async function fetchTest(url, device) {
+async function fetchTest(url, device, region) {
   let res;
   try {
-    res = await fetch(`/api/report?${new URLSearchParams({ url, device })}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(`/api/report?${new URLSearchParams({ url, device, region })}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (err) {
     throw new Error(err.name === 'TimeoutError'
       ? 'The test took too long. Very slow sites sometimes do this. Please try again.'
@@ -66,7 +66,7 @@ function startWaiting() {
   return () => { clearInterval(timer); bar.hidden = true; };
 }
 
-async function runTest(url, device) {
+async function runTest(url, device, region = '') {
   const button = $('test-button');
   const status = $('status');
   button.disabled = true;
@@ -74,11 +74,11 @@ async function runTest(url, device) {
   delete status.dataset.error;
   const stop = startWaiting();
   try {
-    const s = await fetchTest(url, device);
+    const s = await fetchTest(url, device, region);
     stop();
     status.textContent = '';
     $('url').value = s.url;
-    lastTest = { url };
+    lastTest = { url, region };
     showReport(s);
   } catch (err) {
     stop();
@@ -92,7 +92,8 @@ async function runTest(url, device) {
 
 $('test-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  runTest($('url').value.trim(), new FormData(e.target).get('device'));
+  const form = new FormData(e.target);
+  runTest($('url').value.trim(), form.get('device'), form.get('region'));
 });
 
 $('test-another').addEventListener('click', () => {
@@ -107,7 +108,7 @@ function switchButton(d) {
   b.addEventListener('click', () => {
     document.querySelector(`input[name="device"][value="${d.device}"]`).checked = true;
     $('test').scrollIntoView({ behavior: 'smooth' });
-    runTest(lastTest.url, d.device);
+    runTest(lastTest.url, d.device, lastTest.region);
   });
   return b;
 }
@@ -250,7 +251,7 @@ function renderWaterfall(requests, endLabel) {
 /* ---------- batch ---------- */
 
 // The server dedupes, caps, runs and sorts the batch; each streamed line is the whole table.
-function showBatch(b, device) {
+function showBatch(b, device, region) {
   $('batch-status').textContent = b.status;
   $('batch-body').replaceChildren(...b.rows.map((r) => {
     const tr = el('tr');
@@ -266,7 +267,7 @@ function showBatch(b, device) {
       score.append(num(r.rating, r.score ?? '?'));
       const open = el('button', 'cursor-pointer py-1 font-medium text-error-dark underline underline-offset-[0.2em]', 'Full report');
       open.type = 'button';
-      open.addEventListener('click', () => runTest(r.input, device)); // cached on the server, so instant
+      open.addEventListener('click', () => runTest(r.input, device, region)); // cached on the server, so instant
       const cell = el('td');
       cell.append(open);
       tr.append(score, el('td', null, r.lcp), el('td', null, r.tbt), el('td', null, r.cls), cell);
@@ -279,14 +280,16 @@ $('batch-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const status = $('batch-status');
   const button = $('batch-button');
-  const device = new FormData(e.target).get('batch-device');
+  const form = new FormData(e.target);
+  const device = form.get('batch-device');
+  const region = form.get('batch-region');
   delete status.dataset.error;
   button.disabled = true;
   try {
     const res = await fetch('/api/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ urls: $('batch-urls').value, device }),
+      body: JSON.stringify({ urls: $('batch-urls').value, device, region }),
     }).catch(() => { throw new Error(OFFLINE); });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || FAILED);
     $('batch-results').hidden = false;
@@ -297,7 +300,7 @@ $('batch-form').addEventListener('submit', async (e) => {
       if (done) break;
       const lines = (buf + value).split('\n');
       buf = lines.pop();
-      lines.forEach((line) => showBatch(JSON.parse(line), device));
+      lines.forEach((line) => showBatch(JSON.parse(line), device, region));
     }
   } catch (err) {
     status.textContent = err.message;
@@ -306,6 +309,21 @@ $('batch-form').addEventListener('submit', async (e) => {
     button.disabled = false;
   }
 });
+
+/* ---------- test locations ---------- */
+
+// The server lists the places it can test from (REGIONS); with none, the pickers stay hidden.
+fetch('/api/regions').then((res) => res.json()).then((names) => {
+  if (!Array.isArray(names) || !names.length) return;
+  ['region', 'batch-region'].forEach((id) => {
+    $(id).append(...names.map((name) => {
+      const option = el('option', null, name);
+      option.value = name;
+      return option;
+    }));
+    $(`${id}-pick`).hidden = false;
+  });
+}).catch(() => {});
 
 /* ---------- entrances ---------- */
 

@@ -14,8 +14,9 @@ Snappy is a small Python (Flask) app. The server calls Google's free on [PageSpe
 - Accepts `example.com`, `www.example.com/page` or a full `http(s)://` link. Snappy adds the scheme itself and rejects input that is not a link.
 - Tests on a **phone** (default), **computer**, **tablet** (800×1280, Android tablet) or **small phone** (360×640). After a report, one button per other device re-runs the test on it.
 - Phone and computer run on Google's API. Google offers only those two, so tablet and small phone run [Lighthouse](https://github.com/GoogleChrome/lighthouse) on the Snappy server itself (`npm install` and Google Chrome needed, at most 2 at once). These reports have no real-visitor data, and their numbers depend on the server's own connection and CPU.
+- **Test locations** (optional): pick where the test runs from, e.g. Tokyo or Frankfurt. Each location is another copy of Snappy (a *worker*) on a server in that place; it runs Lighthouse there for any device. Region reports have no real-visitor data. The picker shows only when the server has `REGIONS` set (see *Test locations* below).
 - Shows rotating "what is happening" messages and a progress bar while it waits. A test takes 20–60 s. Snappy stops waiting after 120 s.
-- The server keeps results in memory (keyed by `device|url`), so it does not fetch a page twice while it runs.
+- The server keeps results in memory (keyed by `device|url`, or `device|region|url`), so it does not fetch a page twice while it runs.
 
 **Report** (`#report`)
 | Section | What it shows |
@@ -77,6 +78,14 @@ The key stays on the server and never reaches the browser.
 
 Tablet and small-phone tests open visitors' links in the server's own Chrome. Snappy refuses links whose host resolves to a private address, but a redirect can still reach one: on a public server, block outgoing traffic to private networks with the firewall.
 
+### Test locations (optional)
+Google always tests from its own computers, so to test from another place you run Snappy there too:
+
+1. On each remote server (e.g. a small cloud VM in Tokyo): install Snappy with `npm install` and Google Chrome, set `WORKER_TOKEN=<a long random secret>`, and serve it over **https**. The `GOOGLE_API_KEY` is not needed there.
+2. On the main server: set the same `WORKER_TOKEN` and `REGIONS="Tokyo=https://tokyo.example.com,Frankfurt=https://fra.example.com"`.
+
+The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER_TOKEN>` to the worker, then summarizes the answer itself. Entries that are not `https://` (except `http://localhost`) are skipped, because the token travels with each test. Each worker runs at most 2 tests at once (`LOCAL_MAX`). Firewall workers from private networks, as for tablet tests.
+
 ---
 
 ## Project structure
@@ -84,7 +93,7 @@ Tablet and small-phone tests open visitors' links in the server's own Chrome. Sn
 ```
 .
 ├── backend/
-│   ├── app.py          Flask server: serves frontend/, GET /api/report and POST /api/batch
+│   ├── app.py          Flask server: serves frontend/, GET /api/report, POST /api/batch, GET /api/regions, POST /api/lighthouse (worker)
 │   ├── report.py       Pure logic: Google's answer → plain-English summary
 │   ├── requirements.txt  Flask
 │   └── test/
@@ -110,16 +119,22 @@ flowchart LR
     App -- "JSON summary or {error}" --> Browser
 ```
 
-### `GET /api/report?url=…&device=mobile|desktop|tablet|small-phone`
-Returns the summary JSON `{ url, device, otherDevices: [{ device, label }], meta, fetchTime, score, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, culprits, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link or device, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences and bar percentages are all computed on the server.
+### `GET /api/report?url=…&device=mobile|desktop|tablet|small-phone[&region=Name]`
+`region` is optional and must be a name from `REGIONS`; then the test runs on that worker and `meta` ends with "from Name". Returns the summary JSON `{ url, device, otherDevices: [{ device, label }], meta, fetchTime, score, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, culprits, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link, device or region, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences and bar percentages are all computed on the server.
 
-### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop|tablet|small-phone" }`
+### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop|tablet|small-phone", "region": "optional name" }`
 Dedupes the lines, keeps the first 50, tests 3 at a time through the same cache and limits as `/api/report`, and streams NDJSON: one `{ status, rows }` line at the start and after each finished test. Rows are `{ input, pending }`, `{ input, error }` or `{ input, score, rating, lcp, tbt, cls }`; the last line is sorted slowest first, failed at the bottom.
+
+### `GET /api/regions`
+The names from `REGIONS`, e.g. `["Tokyo", "Frankfurt"]`; `[]` when location tests are off.
+
+### `POST /api/lighthouse` (workers only)
+Needs `WORKER_TOKEN` set (404 otherwise) and `Authorization: Bearer <WORKER_TOKEN>` (403 otherwise). Body `{ url, device }`. Runs Lighthouse on this machine and returns `{ lighthouseResult }`, or `{ error }` with the same statuses as `/api/report`.
 
 ### `report.py` (pure, testable)
 | Function | Purpose |
 |---|---|
-| `summarize(psi)` | Turns a raw PageSpeed v5 answer into the summary above. Raises `ValueError` if the answer is broken. |
+| `summarize(psi, device, region)` | Turns a raw PageSpeed v5 answer into the summary above. Raises `ValueError` if the answer is broken. |
 | `normalize_url(input)` | Returns a full `https://…` URL, or `None` if the input is not a link. |
 | `friendly_error(status, message)` | Turns HTTP and Lighthouse errors into plain-English messages. |
 | `rate_score(score)` | Lighthouse score 0–1 → `good` / `ok` / `poor` / `none`. |
@@ -148,7 +163,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 python3 -m unittest discover backend/test
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. Current status: **26/26 passing**. `frontend/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. `test_app.py` also covers region tests and the worker token. Current status: **30/30 passing**. `frontend/app.js` has no automated tests.
 
 ---
 
@@ -166,4 +181,4 @@ The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatter
 - Scores vary a few points from one run to the next. Run the test 2–3 times and use the middle result.
 - Small sites often have no real-visitor (field) data.
 - Snappy tells you what to fix. It cannot change the site for you.
-- It tests the website, not your own internet connection. The test runs on Google's computers.
+- It tests the website, not your own internet connection. The test runs on Google's computers, or on your own workers for location tests.
