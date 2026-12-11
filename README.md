@@ -33,6 +33,16 @@ Snappy is a small Python (Flask) app. The server calls Google's free on [PageSpe
 | Loading timeline | A waterfall of the first 30 network requests. |
 | Third parties | Up to 10 outside companies (ads, analytics, chat) with their size and the time they block the page. |
 
+**Devices** (flags in `DEVICE_FLAGS`, `backend/runners.py`)
+| Device | Screen | Runs on | Real-visitor data |
+|---|---|---|---|
+| Phone (`mobile`) | Lighthouse's default phone (412×823) | Google's API | Yes |
+| Computer (`desktop`) | 1350×940, Lighthouse desktop preset | Google's API | Yes |
+| Tablet (`tablet`) | 800×1280, 2× density, Android tablet user agent (no "Mobile", so sites serve their tablet layout) | Snappy server | No |
+| Small phone (`small-phone`) | 360×640, 2× density | Snappy server | No |
+
+Phone, tablet and small phone use Lighthouse's phone throttling (slow 4G, slowed CPU). Computer uses the faster desktop throttling. Tablet and small-phone scores depend on the server's hardware, so do not compare them directly with phone or computer scores.
+
 **Batch test** (`#batch`)
 - Tests up to **50** links (one per line), **3 at a time**.
 - Skips repeated lines and tells you how many it skipped. Lines that are not links show as failed rows.
