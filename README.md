@@ -100,7 +100,7 @@ The main server sends `POST /api/lighthouse` with `Authorization: Bearer <WORKER
 │   ├── app.py          Flask server: routes, report cache, per-visitor limits, batch stream
 │   ├── runners.py      Runs one test: Google's API, local Lighthouse, or a region worker
 │   ├── egress.py       Public-only proxy for the local Chrome (blocks private addresses)
-│   ├── config.py       Settings from the environment and .env (key, token, regions)
+│   ├── config.py       Settings from the environment and .env (key, token, regions, trusted proxies)
 │   ├── report.py       Pure logic: Google's answer → plain-English summary
 │   ├── requirements.txt  Flask
 │   └── test/           unittest tests: test_app.py, test_egress.py, test_report.py
@@ -179,7 +179,7 @@ The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatter
 
 - **Name:** replace "Snappy" in `frontend/index.html`.
 - **Colours and layout:** Tailwind utility classes in `frontend/index.html` and `frontend/app.js`; tokens in `frontend/tailwind.css`. Rebuild with `npm install && npm run build:css` (or `npm run watch:css` while editing).
-- **Batch, cache and visitor limits:** `BATCH_LIMIT`, `BATCH_PARALLEL`, `BATCH_WAIT_S`, `CACHE_MAX`, `CACHE_TTL_S`, `IP_LIMIT`, `MAX_RUNNING` in `app.py`. Test timeout: `TIMEOUT_S` in `runners.py`.
+- **Batch, cache and visitor limits:** `BATCH_LIMIT`, `BATCH_PARALLEL`, `BATCH_WAIT_S`, `BATCH_OPEN_MAX`, `CACHE_MAX`, `CACHE_TTL_S`, `IP_LIMIT`, `IP_WINDOW_S`, `MAX_RUNNING` in `app.py`. Proxy count: `TRUSTED_PROXIES` env var. Test timeout: `TIMEOUT_S` in `runners.py`.
 - **Wording:** `LAB_METRICS`, `FIELD_METRICS`, `SUBSCORES`, `PLAIN_TIPS`, `VERDICTS` and the other text in `summarize` in `report.py`.
 
 ---
