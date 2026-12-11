@@ -6,8 +6,8 @@ const TIMEOUT_MS = 140000; // a bit over the server's longest wait: 135 s on a r
 const OFFLINE = 'We could not connect. Check your internet connection and try again.';
 const FAILED = 'Something went wrong while testing. Please try again.';
 const WAIT_MESSAGES = [
-  'Opening your page on a test device… This takes about half a minute.',
-  'Watching it load, file by file…',
+  'Opening your page… This takes about half a minute.',
+  'Watching it load…',
   'Timing when things appear on screen…',
   'Checking for freezes and jumps…',
   'Looking for the biggest wins…',
@@ -105,7 +105,9 @@ function switchButton(d) {
   const b = el('button', SWITCH, d.label);
   b.type = 'button';
   b.addEventListener('click', () => {
-    document.querySelector(`input[name="device"][value="${d.device}"]`).checked = true;
+    // Tablet and small phone have no radio on the form; they are offered only here.
+    const radio = document.querySelector(`input[name="device"][value="${d.device}"]`);
+    if (radio) radio.checked = true;
     $('test').scrollIntoView({ behavior: 'smooth' });
     runTest(lastTest.url, d.device, lastTest.region);
   });
@@ -203,7 +205,7 @@ function tipItem(t) {
   li.append(el('p', 'max-w-[44ch] text-lead leading-[1.3]', t.plain));
   if (t.impact) li.append(el('p', 'mt-2 font-medium text-error-dark', t.impact));
   const more = el('details', 'mt-3 text-[15px]');
-  more.append(el('summary', 'cursor-pointer text-field-muted', 'Technical details for your web developer'), el('p', 'mt-2 max-w-[70ch] text-field-body', t.technical));
+  more.append(el('summary', 'cursor-pointer text-field-muted', 'Details for whoever builds your site'), el('p', 'mt-2 max-w-[70ch] text-field-body', t.technical));
   li.append(more);
   return li;
 }
@@ -260,7 +262,7 @@ function showBatch(b, device, region) {
     } else if (r.error) {
       const msg = el('td', null, r.error);
       msg.colSpan = 4;
-      tr.append(el('td', null, 'Failed'), msg);
+      tr.append(el('td', null, 'Could not test'), msg);
     } else {
       const score = el('td');
       score.append(num(r.rating, r.scoreLabel));
