@@ -350,6 +350,7 @@ def summarize(psi, device=None, region=None):
         q['left'] = round(q['start'] / end * 100, 2)
         q['width'] = round(max(0.5, (q['end'] - q['start']) / end * 100), 2)
         q['duration'] = format_ms(q['end'] - q['start'])
+        q['kind'] = q['type'].lower()  # picks the bar colour
 
     def entity_name(e):
         if isinstance(e, str):
@@ -388,6 +389,7 @@ def summarize(psi, device=None, region=None):
         'meta': f'{url} · tested on {DEVICE_WORDS[device]}' + (f' from {region}' if region else ''),
         'fetchTime': lh.get('fetchTime') or psi.get('analysisUTCTimestamp'),
         'score': score,
+        'scoreLabel': '?' if score is None else str(score),
         'rating': rating,
         'verdict': VERDICTS.get(rating, 'We could not score this page.'),
         'subscores': [{'name': s['name'], 'score': _round(cats[s['id']]['score'] * 100), 'rating': rate_score(cats[s['id']]['score'])}
@@ -397,13 +399,16 @@ def summarize(psi, device=None, region=None):
         'filmstrip': [f for f in filmstrip if f['src']],
         'finalShot': _safe_image(((audits.get('final-screenshot') or {}).get('details') or {}).get('data')),
         'tips': tips,
+        'tipsNote': '' if tips else 'Nothing major to fix. Nice work.',
         'culprits': culprits,
+        'culpritsNote': '' if culprits else 'No single piece stands out. Good.',
         'weight': weight,
         'weightNote': f'{format_bytes(total_bytes)} in {total_requests} files. Under 2 MB is good for phones.',
         'totalBytes': total_bytes,
         'totalRequests': total_requests,
         'requests': requests,
         'timelineEnd': f'0 s to {format_ms(end)}',
+        'timelineNote': '' if requests else 'No timeline available for this test.',
         'thirdParties': third_parties,
     }
 
@@ -413,6 +418,7 @@ def batch_row(summary):
     value = {m['name']: m['value'] for m in summary['metrics']}
     return {
         'score': summary['score'],
+        'scoreLabel': summary['scoreLabel'],
         'rating': summary['rating'],
         'lcp': value.get('Main content appears', 'n/a'),
         'tbt': value.get('Page freezes for', 'n/a'),

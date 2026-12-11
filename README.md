@@ -120,10 +120,10 @@ flowchart LR
 ```
 
 ### `GET /api/report?url=…&device=mobile|desktop|tablet|small-phone[&region=Name]`
-`region` is optional and must be a name from `REGIONS`; then the test runs on that worker and `meta` ends with "from Name". Returns the summary JSON `{ url, device, otherDevices: [{ device, label }], meta, fetchTime, score, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, culprits, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link, device or region, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences and bar percentages are all computed on the server.
+`region` is optional and must be a name from `REGIONS`; then the test runs on that worker and `meta` ends with "from Name". Returns the summary JSON `{ url, device, otherDevices: [{ device, label }], meta, fetchTime, score, scoreLabel, rating, verdict, subscores, metrics, field, filmstrip, finalShot, tips, tipsNote, culprits, culpritsNote, weight, weightNote, totalBytes, totalRequests, requests, timelineEnd, timelineNote, thirdParties }`, or `{ error }` with a plain-English message: 400 for a bad link, device or region, 429 over the visitor limit, 503 when busy, 502/504 for Google failures and timeouts (120 s). Every value is ready to show: ratings, formatted times and sizes, sentences, bar percentages, the `?` for a missing score and the empty-state notes (`tipsNote`, `culpritsNote`, `timelineNote`, `''` when the list has items) are all computed on the server.
 
 ### `POST /api/batch` with `{ "urls": "one link per line", "device": "mobile|desktop|tablet|small-phone", "region": "optional name" }`
-Dedupes the lines, keeps the first 50, tests 3 at a time through the same cache and limits as `/api/report`, and streams NDJSON: one `{ status, rows }` line at the start and after each finished test. Rows are `{ input, pending }`, `{ input, error }` or `{ input, score, rating, lcp, tbt, cls }`; the last line is sorted slowest first, failed at the bottom.
+Dedupes the lines, keeps the first 50, tests 3 at a time through the same cache and limits as `/api/report`, and streams NDJSON: one `{ status, rows }` line at the start and after each finished test. Rows are `{ input, pending }`, `{ input, error }` or `{ input, score, scoreLabel, rating, lcp, tbt, cls }`; the last line is sorted slowest first, failed at the bottom.
 
 ### `GET /api/regions`
 The names from `REGIONS`, e.g. `["Tokyo", "Frankfurt"]`; `[]` when location tests are off.
@@ -144,7 +144,7 @@ Needs `WORKER_TOKEN` set (404 otherwise) and `Authorization: Bearer <WORKER_TOKE
 
 Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and Lighthouse 12 `*-insight` IDs). To support a new check, add a line to the map.
 
-`frontend/app.js` holds no logic beyond rendering: it maps ratings to colour classes, formats the test time in the visitor's own time zone, and shows fixed empty-state text.
+`frontend/app.js` holds no logic beyond rendering: it maps ratings to colour classes, formats the test time in the visitor's own time zone, shows the wait messages, and words the errors only the browser can see (offline, timed out).
 
 ---
 
@@ -163,7 +163,7 @@ Tips with plain-English text come from the `PLAIN_TIPS` map (old audit IDs and L
 python3 -m unittest discover backend/test
 ```
 
-The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. `test_app.py` also covers region tests and the worker token. Current status: **30/30 passing**. `frontend/app.js` has no automated tests.
+The tests cover `summarize`, `normalize_url`, `friendly_error` and the formatters, using a trimmed-down Lighthouse 12 answer. `test_app.py` covers caching, limits and the batch stream. `test_app.py` also covers region tests and the worker token. Current status: **39/39 passing**. `frontend/app.js` has no automated tests.
 
 ---
 

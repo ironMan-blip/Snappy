@@ -93,12 +93,16 @@ class ReportTest(unittest.TestCase):
         self.assertEqual([(x['name'], x['left'], x['width'], x['duration']) for x in q],
                          [('example.com/', 0, 50, '40 ms'), ('example.com/b.js', 62.5, 37.5, '30 ms')])
         self.assertEqual(s['timelineEnd'], '0 s to 80 ms')
+        self.assertEqual([x['kind'] for x in q], ['document', 'script'])
+        self.assertEqual((s['scoreLabel'], s['tipsNote'], s['culpritsNote'], s['timelineNote']), ('62', '', '', ''))
         self.assertEqual((s['thirdParties'][1]['size'], s['thirdParties'][1]['blockingTime']), ('1 KB', '20 ms'))
-        self.assertEqual(r.batch_row(s), {'score': 62, 'rating': 'ok', 'lcp': '4.2 s', 'tbt': 'n/a', 'cls': 'Hardly at all'})
+        self.assertEqual(r.batch_row(s), {'score': 62, 'scoreLabel': '62', 'rating': 'ok', 'lcp': '4.2 s', 'tbt': 'n/a', 'cls': 'Hardly at all'})
 
     def test_no_field_data_still_has_note(self):
         s = r.summarize({'lighthouseResult': {'categories': {'performance': {}}, 'audits': {'x': {}}}})
         self.assertEqual((s['field']['metrics'], s['verdict']), ([], 'We could not score this page.'))
+        self.assertEqual((s['scoreLabel'], s['tipsNote'], s['culpritsNote'], s['timelineNote']),
+                         ('?', 'Nothing major to fix. Nice work.', 'No single piece stands out. Good.', 'No timeline available for this test.'))
         self.assertRegex(s['field']['note'], 'not have enough visitor data')
 
     def test_device_from_caller_and_no_visitor_data_off_google(self):

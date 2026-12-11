@@ -127,7 +127,7 @@ function showReport(s) {
   fill.classList.remove(...Object.values(STROKE));
   fill.classList.toggle('stroke-muted', !STROKE[s.rating]);
   if (STROKE[s.rating]) fill.classList.add(STROKE[s.rating]);
-  $('score-num').textContent = s.score == null ? '?' : s.score;
+  $('score-num').textContent = s.scoreLabel;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     fill.style.strokeDashoffset = `${C * (1 - (s.score || 0) / 100)}`;
   }));
@@ -164,9 +164,9 @@ function showReport(s) {
   $('field-note').textContent = s.field.note;
   $('field').replaceChildren(...s.field.metrics.map(metricRow));
 
-  $('tips').replaceChildren(...(s.tips.length ? s.tips.map(tipItem) : [el('li', 'rounded-md bg-surface px-7 py-6', 'Nothing major to fix. Nice work.')]));
+  $('tips').replaceChildren(...(s.tipsNote ? [el('li', 'rounded-md bg-surface px-7 py-6', s.tipsNote)] : s.tips.map(tipItem)));
 
-  $('culprits').replaceChildren(...(s.culprits.length ? s.culprits.map(culpritGroup) : [el('p', NOTE, 'No single piece stands out. Good.')]));
+  $('culprits').replaceChildren(...(s.culpritsNote ? [el('p', NOTE, s.culpritsNote)] : s.culprits.map(culpritGroup)));
 
   $('weight-note').textContent = s.weightNote;
   $('weight').replaceChildren(...s.weight.map((w) => {
@@ -179,7 +179,7 @@ function showReport(s) {
     return li;
   }));
 
-  renderWaterfall(s.requests, s.timelineEnd);
+  renderWaterfall(s);
 
   $('third-block').hidden = !s.thirdParties.length;
   $('third').replaceChildren(...s.thirdParties.map((t) => {
@@ -226,11 +226,11 @@ function culpritGroup({ title, help, nodes }) {
   return div;
 }
 
-function renderWaterfall(requests, endLabel) {
+function renderWaterfall({ requests, timelineEnd, timelineNote }) {
   const wrap = $('waterfall');
   wrap.replaceChildren();
-  if (!requests.length) {
-    wrap.append(el('p', NOTE, 'No timeline available for this test.'));
+  if (timelineNote) {
+    wrap.append(el('p', NOTE, timelineNote));
     return;
   }
   requests.forEach((r) => {
@@ -238,14 +238,14 @@ function renderWaterfall(requests, endLabel) {
     const label = el('span', 'truncate', r.name);
     label.title = r.url;
     const track = el('span', 'relative h-3');
-    const bar = el('span', `absolute inset-y-0 rounded-xs ${FILE_COLOR[r.type.toLowerCase()] || 'bg-muted'}`);
+    const bar = el('span', `absolute inset-y-0 rounded-xs ${FILE_COLOR[r.kind] || 'bg-muted'}`);
     bar.style.left = `${r.left}%`;
     bar.style.width = `${r.width}%`;
     track.append(bar);
     row.append(label, el('span', 'text-muted', r.type), track, el('span', 'text-right text-muted tabular-nums', r.duration));
     wrap.append(row);
   });
-  wrap.append(el('p', 'mt-2.5 text-right text-muted', endLabel));
+  wrap.append(el('p', 'mt-2.5 text-right text-muted', timelineEnd));
 }
 
 /* ---------- batch ---------- */
@@ -264,7 +264,7 @@ function showBatch(b, device, region) {
       tr.append(el('td', null, 'Failed'), msg);
     } else {
       const score = el('td');
-      score.append(num(r.rating, r.score ?? '?'));
+      score.append(num(r.rating, r.scoreLabel));
       const open = el('button', 'cursor-pointer py-1 font-medium text-error-dark underline underline-offset-[0.2em]', 'Full report');
       open.type = 'button';
       open.addEventListener('click', () => runTest(r.input, device, region)); // cached on the server, so instant
